@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.playwright-mcp/
+.sketchfab-token
+assets/models/vehicles/raw/
+assets/textures/city/src/

@@ -1,0 +1,13 @@
+# Vehicle model credits
+
+All vehicle models are licensed under [Creative Commons Attribution 4.0](https://creativecommons.org/licenses/by/4.0/). They were optimised for the game (textures resized to 1024 px and converted to WebP, geometry compressed with meshopt); the shapes are unchanged.
+
+| File | Model | Author | Source |
+|---|---|---|---|
+| kiri94.glb | Kiri '94 - Low Poly model | Daniel Zhabotinsky ([@DanielZhabotinsky](https://sketchfab.com/DanielZhabotinsky)) | [https://sketchfab.com/3d-models/kiri-94-low-poly-model-b92072c8cd9d4ee6b3c0be45de48223c](https://sketchfab.com/3d-models/kiri-94-low-poly-model-b92072c8cd9d4ee6b3c0be45de48223c) |
+| cheetah84.glb | Cheetah '84 - Low poly Model | Daniel Zhabotinsky ([@DanielZhabotinsky](https://sketchfab.com/DanielZhabotinsky)) | [https://sketchfab.com/3d-models/cheetah-84-low-poly-model-c967ab4abbc54ae4b7933fd81a86c99c](https://sketchfab.com/3d-models/cheetah-84-low-poly-model-c967ab4abbc54ae4b7933fd81a86c99c) |
+| thunderbolt96.glb | Thunderbolt '96 - Low Poly Model | Daniel Zhabotinsky ([@DanielZhabotinsky](https://sketchfab.com/DanielZhabotinsky)) | [https://sketchfab.com/3d-models/thunderbolt-96-low-poly-model-25a4ff2002834ec1b4441c57ecd7ca9f](https://sketchfab.com/3d-models/thunderbolt-96-low-poly-model-25a4ff2002834ec1b4441c57ecd7ca9f) |
+| urban10.glb | Urban '10 Cop Enforcer - Low poly model | Daniel Zhabotinsky ([@DanielZhabotinsky](https://sketchfab.com/DanielZhabotinsky)) | [https://sketchfab.com/3d-models/urban-10-cop-enforcer-low-poly-model-745830362bb342128ef6509345606ffe](https://sketchfab.com/3d-models/urban-10-cop-enforcer-low-poly-model-745830362bb342128ef6509345606ffe) |
+| lct07.glb | LCT 3000 '07- Low poly model | Daniel Zhabotinsky ([@DanielZhabotinsky](https://sketchfab.com/DanielZhabotinsky)) | [https://sketchfab.com/3d-models/lct-3000-07-low-poly-model-3be03b6a43aa41898c9ca806b8787052](https://sketchfab.com/3d-models/lct-3000-07-low-poly-model-3be03b6a43aa41898c9ca806b8787052) |
+| shvan92.glb | Shvan '92 - Low poly model | Daniel Zhabotinsky ([@DanielZhabotinsky](https://sketchfab.com/DanielZhabotinsky)) | [https://sketchfab.com/3d-models/shvan-92-low-poly-model-09d718c9cf72401b8534d265a06a803f](https://sketchfab.com/3d-models/shvan-92-low-poly-model-09d718c9cf72401b8534d265a06a803f) |
+| rickshaw.glb | Low Poly Autorickshaw aka TukTuk | Nirmal.Justin ([@Nirmal.Justin](https://sketchfab.com/Nirmal.Justin)) | [https://sketchfab.com/3d-models/low-poly-autorickshaw-aka-tuktuk-c7c87455ad014b3f9fc8c9fb2d164a61](https://sketchfab.com/3d-models/low-poly-autorickshaw-aka-tuktuk-c7c87455ad014b3f9fc8c9fb2d164a61) |
