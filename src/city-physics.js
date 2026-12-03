@@ -25,13 +25,18 @@ export async function createCityPhysics(network) {
 
     body.setTranslation({ x: cx, y: cy, z: cz }, true);
     if (yaw) body.setRotation({ x: 0, y: Math.sin(yaw * 0.5), z: 0, w: Math.cos(yaw * 0.5) }, true);
-    world.createCollider(RAPIER.ColliderDesc.cuboid(hx, halfHeight, hz)
+    const colliderDesc = c.type === 'circle'
+      ? RAPIER.ColliderDesc.ball(c.r)
+      : RAPIER.ColliderDesc.cuboid(hx, halfHeight, hz);
+    world.createCollider(colliderDesc
       .setFriction(0.8)
       .setRestitution(c.tag === 'median' ? 0.08 : 0.12), body);
   }
 
   let player = null;
   let lastX = 0, lastZ = 0;
+  let initialized = false;
+  const trafficBodies = new WeakMap();
   const rayDir = { x: 0, y: -1, z: 0 };
   const tempForward = { x: 0, y: 0, z: 0 };
   const tempRight = { x: 0, y: 0, z: 0 };
@@ -61,21 +66,16 @@ export async function createCityPhysics(network) {
     throttle = 0, brake = 0, steer = 0, forwardSpeed = 0
   }) {
     ensurePlayer(width, length, height);
-    const jumped = Math.hypot(x - lastX, z - lastZ) > 15;
-    if (jumped || !Number.isFinite(lastX)) {
+    const jumped = initialized && Math.hypot(x - lastX, z - lastZ) > 15;
+    const shouldInitialize = !initialized || jumped;
+    if (shouldInitialize) {
       player.setTranslation({ x, y: y + height * 0.5, z }, true);
       player.setLinvel({ x: vx, y: 0, z: vz }, true);
-    } else {
-      const p = player.translation();
-      const close = Math.hypot(p.x - x, p.z - z) < 12;
-      if (close) {
-        player.setTranslation({ x, y: y + height * 0.5, z }, true);
-        player.setLinvel({ x: vx, y: 0, z: vz }, true);
-      } else {
-        player.setTranslation({ x, y: y + height * 0.5, z }, true);
-      }
+      initialized = true;
     }
-    player.setRotation({ x: 0, y: Math.sin(yaw * 0.5), z: 0, w: Math.cos(yaw * 0.5) }, true);
+    if (shouldInitialize) {
+      player.setRotation({ x: 0, y: Math.sin(yaw * 0.5), z: 0, w: Math.cos(yaw * 0.5) }, true);
+    }
 
     world.timestep = Math.min(1 / 30, Math.max(1 / 120, dt));
 
@@ -90,6 +90,7 @@ export async function createCityPhysics(network) {
     const restLength = 0.75;
     const springStrength = 4200;
     const damperStrength = 620;
+    const wheelFeedback = [];
     const wheelPoints = [
       [-wheelLat, wheelLong],
       [wheelLat, wheelLong],
@@ -104,9 +105,10 @@ export async function createCityPhysics(network) {
       const wz = z + si * localX + co * localZ;
       const rayOrigin = { x: wx, y: y + height * 0.5 + 0.25, z: wz };
       const hit = world.castRayAndGetNormal(new RAPIER.Ray(rayOrigin, rayDir), restLength + 0.4, true);
+      let compression = 0;
 
       if (hit) {
-        const compression = restLength - hit.toi;
+        compression = restLength - hit.toi;
         if (compression > 0) {
           const lin = player.linvel();
           const verticalSpeed = lin.y;
@@ -130,6 +132,7 @@ export async function createCityPhysics(network) {
           }, true);
         }
       }
+      wheelFeedback.push({ hit: Boolean(hit), compression: Math.max(compression, 0), wheelX: wx, wheelZ: wz });
     }
 
     const steeringGrip = 1 - Math.min(1, Math.abs(forwardSpeed) / 18);
@@ -149,12 +152,38 @@ export async function createCityPhysics(network) {
     const v = player.linvel();
     lastX = p.x;
     lastZ = p.z;
-    return { x: p.x, y: p.y - height * 0.5, z: p.z, vx: v.x, vz: v.z };
+    return { x: p.x, y: p.y - height * 0.5, z: p.z, vx: v.x, vz: v.z, yaw: Math.atan2(2 * player.rotation().y * player.rotation().w, 1 - 2 * player.rotation().y * player.rotation().y), wheelFeedback };
+  }
+
+  function syncTraffic(pool) {
+    if (!player) return;
+    for (const vehicle of pool || []) {
+      if (!vehicle.active) continue;
+      let proxy = trafficBodies.get(vehicle);
+      if (!proxy) {
+        const rb = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+        const halfLength = Math.max(1.0, (vehicle.len || 4) * 0.5);
+        const halfWidth = Math.max(0.5, (vehicle.width || 1.8) * 0.5);
+        world.createCollider(RAPIER.ColliderDesc.cuboid(halfWidth, 0.75, halfLength)
+          .setFriction(0.7)
+          .setRestitution(0.08), rb);
+        proxy = rb;
+        trafficBodies.set(vehicle, rb);
+      }
+      const yaw = vehicle.hx !== 0 || vehicle.hz !== 0 ? Math.atan2(-vehicle.hx, vehicle.hz) : 0;
+      proxy.setNextKinematicTranslation({ x: vehicle.worldX, y: vehicle.y + 0.75, z: vehicle.worldZ });
+      proxy.setNextKinematicRotation({
+        x: 0,
+        y: Math.sin(yaw * 0.5),
+        z: 0,
+        w: Math.cos(yaw * 0.5)
+      });
+    }
   }
 
   function dispose() {
     world.free();
   }
 
-  return { syncAndStep, dispose, get world() { return world; }, get player() { return player; } };
+  return { syncAndStep, syncTraffic, dispose, get world() { return world; }, get player() { return player; } };
 }

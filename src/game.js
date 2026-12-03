@@ -3458,6 +3458,13 @@
           state.z = result.z;
           state.vx = result.vx;
           state.vz = result.vz;
+          state.yaw = result.yaw;
+          if (result.wheelFeedback) {
+            const compression = result.wheelFeedback.reduce((sum, wheel) => sum + wheel.compression, 0);
+            const targetOffset = THREE.MathUtils.clamp(compression * 0.04 - 0.03, -0.12, 0.12);
+            state.suspOffsetY = THREE.MathUtils.lerp(state.suspOffsetY, targetOffset, Math.min(1, dt * 8));
+          }
+          cityPhysics.syncTraffic(cityTraffic ? cityTraffic.pool : []);
         }
         return;
       }
