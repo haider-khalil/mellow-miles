@@ -22,6 +22,10 @@ npm run preview   # serves dist/ locally
 
 Any static host can serve `dist/`. Tailwind CSS and fonts still load from their CDNs, so an internet connection is needed.
 
+## Deploy to GitHub Pages
+
+The `Deploy to GitHub Pages` workflow is manual-only. In the repository's **Actions** tab, choose that workflow, select **Run workflow**, and run it from the branch to publish. It builds `dist/` and deploys the site to [GitHub Pages](https://haider-khalil.github.io/mellow-miles/).
+
 Code layout: `src/main.js` loads the systems in `js/` (city, traffic, missions, pedestrians, vehicles), then `src/render-pipeline.js` and the game itself in `src/game.js`. `src/three-global.js` exposes Three.js as `window.THREE` for the `js/` modules.
 
 ## Graphics
@@ -94,6 +98,7 @@ Models are stylized low-poly adults rather than photoreal or specifically Pakist
 ## Third-party assets
 
 City textures are from [Poly Haven](https://polyhaven.com) under CC0 1.0 (no attribution required; credited in Settings anyway). Vehicle model credits are in [assets/models/vehicles/CREDITS.md](assets/models/vehicles/CREDITS.md).
+The optional 200 m × 200 m Lahore terrain model is from lahore-terraprinter.com, licensed CC BY 4.0 and credited in Settings. It is a visual City Network tile and does not replace the existing road, traffic or physics layout.
 Procedurally synthesized engine, tyre, crash, scrape, ambient and horn loops are original Mellow Miles CC0 assets; details are in [assets/audio/CREDITS.md](assets/audio/CREDITS.md).
 
 The pedestrian GLBs are Quaternius models released under CC0 1.0; the license text is included in `assets/models/pedestrians/LICENSE-Quaternius.txt`.

@@ -1006,6 +1006,7 @@
       get cityMissions() { return cityMissions; },
       get cityWorld() { return cityWorld; },
       get cityPhysics() { return cityPhysics; },
+      get lahoreTerrain() { return lahoreTerrain; },
       get audio() { return audio; },
       get renderFx() { return renderFx; },
       applyWeather: k => applyWeather(k),
@@ -2868,6 +2869,7 @@
     let cityNav = null;
     let cityMissions = null;
     let cityPhysics = null;
+    let lahoreTerrain = null;
     let cityPhysicsReady = false;
     let cityBuildFailed = false;
     let cityActive = false;
@@ -2916,6 +2918,33 @@
         });
         cityWorld.group.visible = false;
         scene.add(cityWorld.group);
+        if (gltfLoader) {
+          lahoreTerrain = new THREE.Group();
+          lahoreTerrain.name = 'lahore-terraprinter-city';
+          lahoreTerrain.rotation.x = -Math.PI / 2;
+          lahoreTerrain.position.y = -0.02;
+          lahoreTerrain.visible = true;
+          cityWorld.group.add(lahoreTerrain);
+          gltfLoader.loadAsync('./assets/models/cities/lahore-terraprinter-optimized.glb')
+            .then(gltf => {
+              gltf.scene.traverse(obj => {
+                if (!obj.isMesh) return;
+                obj.castShadow = false;
+                obj.receiveShadow = true;
+                obj.frustumCulled = true;
+                obj.material = new THREE.MeshStandardMaterial({
+                  color: 0x9a927f,
+                  roughness: 0.92,
+                  metalness: 0
+                });
+              });
+              lahoreTerrain.add(gltf.scene);
+              lahoreTerrain.updateMatrixWorld(true);
+            })
+            .catch(error => {
+              console.warn('[Mellow Miles city] Lahore GLB terrain failed to load:', error);
+            });
+        }
         if (window.MellowCityMaterials) {
           cityMaterials = window.MellowCityMaterials.create({ world: cityWorld, renderer });
           cityMaterials.setWeather(currentWeatherKey, renderer.toneMappingExposure);
