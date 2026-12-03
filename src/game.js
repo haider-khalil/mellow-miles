@@ -3407,7 +3407,7 @@
       }
     }
 
-    function resolveWorldCollisions(dt = 1 / 60) {
+    function resolveWorldCollisions(dt = 1 / 60, forwardSpeed = 0) {
       if (!settings.collisionsEnabled || settings.freeDrive) return;
 
       if (isCityMode()) {
@@ -3448,6 +3448,10 @@
           const result = cityPhysics.syncAndStep({
             x: state.x, y: state.y, z: state.z, yaw: state.yaw,
             vx: state.vx, vz: state.vz, dt,
+            throttle: (keys.forward ? 1 : 0) - (keys.backward ? 0.65 : 0),
+            brake: (keys.brake ? 1 : 0) + (keys.backward && forwardSpeed > 0.5 ? 1 : 0),
+            steer: state.steerAngle,
+            forwardSpeed,
             ...dims
           });
           state.x = result.x;
@@ -3636,7 +3640,7 @@
       state.x += state.vx * dt;
       state.z += state.vz * dt;
 
-      resolveWorldCollisions(dt);
+      resolveWorldCollisions(dt, forwardSpeed);
 
       const totalSpeed = Math.hypot(state.vx, state.vz);
       state.speed = forwardSpeed;
