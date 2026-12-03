@@ -21,6 +21,16 @@
         this.radioMode = 'off';
         this.masterGain = null;
         this.volume = 0.55;
+        this.engineSamples = [];
+        this.engineSampleGains = [];
+        this.roadSample = null;
+        this.roadSampleGain = null;
+        this.ambientSample = null;
+        this.ambientSampleGain = null;
+        this.scrapeSample = null;
+        this.scrapeSampleGain = null;
+        this.sampleLoaded = false;
+        this.cityHornTimer = 0;
       }
 
       init() {
@@ -140,6 +150,126 @@
         this.sirenOsc.connect(this.sirenGain);
         this.sirenGain.connect(this.masterGain);
         this.sirenOsc.start();
+        this.loadAssets();
+      }
+
+      async loadAssets() {
+        if (!this.ctx || this.sampleLoaded) return;
+        this.sampleLoaded = true;
+        const play = async (name, loop = false, gainValue = 0.08) => {
+          const url = `./assets/audio/${name}.ogg`;
+          try {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`HTTP ${response.status}`);
+            const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
+            const source = this.ctx.createBufferSource();
+            source.buffer = buffer;
+            source.loop = loop;
+            const gain = this.ctx.createGain();
+            gain.gain.value = gainValue;
+            source.connect(gain);
+            gain.connect(this.masterGain);
+            source.start();
+            return { source, gain };
+          } catch (error) {
+            const fallback = `./assets/audio/${name}.m4a`;
+            try {
+              const response = await fetch(fallback);
+              if (!response.ok) throw error;
+              const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
+              const source = this.ctx.createBufferSource();
+              source.buffer = buffer;
+              source.loop = loop;
+              const gain = this.ctx.createGain();
+              gain.gain.value = gainValue;
+              source.connect(gain);
+              gain.connect(this.masterGain);
+              source.start();
+              return { source, gain };
+            } catch (fallbackError) {
+              return null;
+            }
+          }
+        };
+
+        for (const name of ['engine_idle', 'engine_low', 'engine_mid', 'engine_high']) {
+          const sample = await play(name, true, 0);
+          if (sample) {
+            this.engineSamples.push(sample.source);
+            this.engineSampleGains.push(sample.gain);
+          }
+        }
+        this.roadSample = await play('road', true, 0);
+        this.roadSampleGain = this.roadSample?.gain || null;
+        this.ambientSample = await play('ambient', true, 0);
+        this.ambientSampleGain = this.ambientSample?.gain || null;
+        this.scrapeSample = await play('scrape', true, 0);
+        this.scrapeSampleGain = this.scrapeSample?.gain || null;
+      }
+
+      playOne(name, gainValue = 0.16, pan = null) {
+        if (!this.ctx || !this.enabled) return;
+        fetch(`./assets/audio/${name}.ogg`).then(async response => {
+          if (!response.ok) return;
+          const buffer = await this.ctx.decodeAudioData(await response.arrayBuffer());
+          const source = this.ctx.createBufferSource();
+          source.buffer = buffer;
+          const gain = this.ctx.createGain();
+          gain.gain.value = gainValue;
+          if (pan) {
+            const panner = this.ctx.createPanner();
+            panner.panningModel = 'HRTF';
+            panner.distanceModel = 'inverse';
+            panner.refDistance = 8;
+            panner.maxDistance = 100;
+            panner.setPosition(pan.x, 1, pan.z);
+            source.connect(gain);
+            gain.connect(panner);
+            panner.connect(this.masterGain);
+          } else {
+            source.connect(gain);
+            gain.connect(this.masterGain);
+          }
+          source.start();
+        }).catch(() => {});
+      }
+
+      collision(severity = 0.5) {
+        if (!this.ctx || !this.enabled) return;
+        const strength = THREE.MathUtils.clamp(severity, 0.15, 1);
+        this.playOne(strength < 0.38 ? 'crash_light' : strength < 0.72 ? 'crash_medium' : 'crash_heavy',
+          0.12 + strength * 0.16);
+        const now = this.ctx.currentTime;
+        const oscillator = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        oscillator.type = 'triangle';
+        oscillator.frequency.setValueAtTime(130 - strength * 55, now);
+        oscillator.frequency.exponentialRampToValueAtTime(52, now + 0.16);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.05 * strength, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        oscillator.connect(gain);
+        gain.connect(this.masterGain);
+        oscillator.start(now);
+        oscillator.stop(now + 0.21);
+      }
+
+      scrape(strength = 0) {
+        if (!this.scrapeSampleGain) return;
+        const now = this.ctx.currentTime;
+        this.scrapeSampleGain.gain.setTargetAtTime(THREE.MathUtils.clamp(strength, 0, 1) * 0.11, now, 0.08);
+      }
+
+      setCityAmbience(isCity, isNight = false) {
+        if (!this.ambientSampleGain) return;
+        const now = this.ctx.currentTime;
+        this.ambientSampleGain.gain.setTargetAtTime(isCity ? (isNight ? 0.025 : 0.018) : 0, now, 0.3);
+      }
+
+      hornAt(dx, dz) {
+        const distance = Math.hypot(dx, dz);
+        if (distance > 45) return;
+        this.playOne('horn', 0.055, { x: dx, z: dz });
       }
 
       setRadio(mode) {
@@ -221,25 +351,7 @@
         osc2.stop(now + 0.38);
       }
 
-      collision(severity = 0.5) {
-        if (!this.ctx || !this.enabled) return;
-        const now = this.ctx.currentTime;
-        const oscillator = this.ctx.createOscillator();
-        const gain = this.ctx.createGain();
-        const strength = THREE.MathUtils.clamp(severity, 0.15, 1);
-        oscillator.type = 'triangle';
-        oscillator.frequency.setValueAtTime(130 - strength * 55, now);
-        oscillator.frequency.exponentialRampToValueAtTime(52, now + 0.16);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.12 * strength, now + 0.008);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-        oscillator.connect(gain);
-        gain.connect(this.masterGain);
-        oscillator.start(now);
-        oscillator.stop(now + 0.21);
-      }
-
-      update(speedKmh, throttle, isOffRoad, slipIntensity = 0, vehicleKey = 'coupe', engineRpmNorm = 0.2, isRaining = false, isPursuit = false) {
+      update(speedKmh, throttle, isOffRoad, slipIntensity = 0, vehicleKey = 'coupe', engineRpmNorm = 0.2, isRaining = false, isPursuit = false, scrapeStrength = 0, isCity = false, isNight = false, shiftDelay = 0) {
         if (!this.ctx || !this.enabled) return;
         const now = this.ctx.currentTime;
         const speedNorm = Math.min(speedKmh / 160, 1.3);
@@ -271,6 +383,37 @@
         const engineVol = vehicleKey === 'ev_supercar' ? 0.08 : 0.14;
         this.engineGain.gain.setTargetAtTime(engineVol + Math.abs(throttle) * 0.06, now, 0.1);
         this.windGain.gain.setTargetAtTime(0.02 + speedNorm * (isOffRoad ? 0.26 : 0.18), now, 0.1);
+
+        if (this.engineSampleGains.length) {
+          const rpm = THREE.MathUtils.clamp(engineRpmNorm, 0, 1);
+          const weights = [
+            THREE.MathUtils.clamp(1 - rpm * 2.0, 0, 1),
+            THREE.MathUtils.clamp(1 - Math.abs(rpm - 0.35) * 3.3, 0, 1),
+            THREE.MathUtils.clamp(1 - Math.abs(rpm - 0.68) * 3.3, 0, 1),
+            THREE.MathUtils.clamp((rpm - 0.62) * 2.8, 0, 1)
+          ];
+          let playback = 0.85 + rpm * 0.75;
+          if (vehicleKey === 'ev_supercar') playback = 0.55 + rpm * 0.95;
+          else if (vehicleKey === 'rickshaw') playback = 1.05 + rpm * 1.12;
+          else if (vehicleKey === 'motorcycle') playback = 1.25 + rpm * 1.5;
+          else if (vehicleKey === 'truck') playback = 0.72 + rpm * 0.78;
+          const shiftDip = shiftDelay > 0 ? 0.35 : 1;
+          const throttleBoost = 0.07 + Math.abs(throttle) * 0.08;
+          for (let i = 0; i < this.engineSampleGains.length; i++) {
+            this.engineSampleGains[i].gain.setTargetAtTime(weights[i] * throttleBoost * shiftDip, now, 0.08);
+            this.engineSamples[i].playbackRate.setTargetAtTime(playback, now, 0.08);
+          }
+          this.engineGain.gain.setTargetAtTime(0.001, now, 0.08);
+        }
+        if (this.roadSampleGain) {
+          this.roadSampleGain.gain.setTargetAtTime(
+            0.015 + speedNorm * (isOffRoad ? 0.13 : 0.07),
+            now,
+            0.12
+          );
+        }
+        this.scrape(scrapeStrength);
+        this.setCityAmbience(isCity, isNight);
 
         if (this.screechGain && this.screechOsc) {
           const activeSlip = !isOffRoad && speedKmh > 30 ? slipIntensity : 0;
@@ -863,6 +1006,7 @@
       get cityMissions() { return cityMissions; },
       get cityWorld() { return cityWorld; },
       get cityPhysics() { return cityPhysics; },
+      get audio() { return audio; },
       get renderFx() { return renderFx; },
       applyWeather: k => applyWeather(k),
       registerImpact: v => registerVehicleImpact(v)
@@ -3268,6 +3412,8 @@
       missionTargetZ: 0,
       missionReward: 0,
       hornYieldTimer: 0,
+      scrapeTimer: 0,
+      cityHornTimer: 0,
       vehicleDamage: 0,
       impactCooldown: 0
     };
@@ -3433,6 +3579,11 @@
             (best, contact) => Math.max(best, contact.impactSpeed),
             0
           );
+          const scrapeContact = (result.contacts || []).some(contact =>
+            contact.impactSpeed > 0.35 && contact.impactSpeed < 3 &&
+            (contact.tag === 'median' || contact.tag === 'pole' || contact.tag === 'building')
+          );
+          if (scrapeContact) state.scrapeTimer = 0.18;
           if (strongestImpact > 3) {
             registerVehicleImpact(Math.min(24, strongestImpact * 0.9));
           }
@@ -3487,6 +3638,8 @@
     function updatePhysics(dt) {
       const veh = VEHICLES[currentVehicleKey] || VEHICLES.coupe;
       state.impactCooldown = Math.max(0, state.impactCooldown - dt);
+      state.scrapeTimer = Math.max(0, state.scrapeTimer - dt);
+      state.cityHornTimer = Math.max(0, state.cityHornTimer - dt);
 
       // Nitro Boost (NOS)
       if (keys.nitro && state.nitroCharge > 0.04 && (keys.forward || state.speed > 5)) {
@@ -3897,7 +4050,11 @@
         currentVehicleKey,
         state.engineRpmNorm,
         currentWeatherKey === 'rain',
-        state.pursuitTimer > 0
+        state.pursuitTimer > 0,
+        state.scrapeTimer > 0 ? 0.65 : 0,
+        isCityMode(),
+        currentWeatherKey === 'night',
+        state.shiftDelay
       );
     }
 
@@ -4553,6 +4710,19 @@
         density: settings.trafficDensity,
         initial: cityInitialTraffic
       });
+      audio.setCityAmbience(true, currentWeatherKey === 'night');
+      if (state.cityHornTimer <= 0) {
+        for (const av of cityTraffic.pool) {
+          if (!av.active || av.waitTimer <= 0.5) continue;
+          const dx = av.worldX - state.x;
+          const dz = av.worldZ - state.z;
+          if (Math.hypot(dx, dz) < 45) {
+            audio.hornAt(dx, dz);
+            state.cityHornTimer = 8 + Math.random() * 7;
+            break;
+          }
+        }
+      }
       cityInitialTraffic = false;
       cityNav.update(dt, player);
       if (cityMissions) cityMissions.update(dt);

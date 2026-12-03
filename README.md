@@ -94,6 +94,7 @@ Models are stylized low-poly adults rather than photoreal or specifically Pakist
 ## Third-party assets
 
 City textures are from [Poly Haven](https://polyhaven.com) under CC0 1.0 (no attribution required; credited in Settings anyway). Vehicle model credits are in [assets/models/vehicles/CREDITS.md](assets/models/vehicles/CREDITS.md).
+Procedurally synthesized engine, tyre, crash, scrape, ambient and horn loops are original Mellow Miles CC0 assets; details are in [assets/audio/CREDITS.md](assets/audio/CREDITS.md).
 
 The pedestrian GLBs are Quaternius models released under CC0 1.0; the license text is included in `assets/models/pedestrians/LICENSE-Quaternius.txt`.
 
