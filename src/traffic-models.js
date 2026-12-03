@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { MellowVehicles } from './vehicle-models.js';
 
-// traffic type -> model key(s); types without a model (bus, motorcycle) keep their box model
+// traffic type -> model key(s); buses and motorcycles use baked procedural templates
 const TYPE_MODELS = {
   sedan: ['coupe', 'ev_supercar'],
   hatchback: ['coupe', 'hypercar'],
@@ -19,20 +19,23 @@ const TYPE_MODELS = {
   minibus: ['van'],
   deliveryVan: ['van'],
   pickup: ['suv'],
-  truck: ['truck']
+  truck: ['truck'],
+  bus: ['bus'],
+  motorcycle: ['motorcycle']
 };
 // everyday car colours: white, silver, grey, black, maroon, navy, beige, white
 const PAINTS = [0xf1f5f9, 0xb8bec6, 0x6b7280, 0x16181d, 0x7f1d1d, 0x1e3a5f, 0xd6c7a1, 0xe5e7eb];
-const MAX_DIST = 260;
-
 function create({ scene, camera }) {
   const groups = new Map();      // model key -> { meshes: [{im, kind, wheelIndex}], template, capacity }
   const bindings = [];           // { proxy, key, paint, wheels }
   const bound = new Set();
   let lightMats = [];
   const tmpM = new THREE.Matrix4(), tmpM2 = new THREE.Matrix4(), tmpColor = new THREE.Color();
+  const invProxy = new THREE.Matrix4();
+  const tmpV = new THREE.Vector3(), forward = new THREE.Vector3();
   const qSteer = new THREE.Quaternion(), e = new THREE.Euler();
   const one = new THREE.Vector3(1, 1, 1), hubPos = new THREE.Vector3();
+  const MAX_DIST = 160;
 
   function buildGroup(key, template, capacity) {
     const P = template.parts;
@@ -86,8 +89,108 @@ function create({ scene, camera }) {
     groups.set(key, { meshes, template, capacity });
   }
 
+  function mergeColoredGeometries(geometries) {
+    if (!geometries.length) return null;
+    if (geometries.length === 1) return geometries[0];
+    const positions = [], normals = [], colors = [];
+    for (const geo of geometries) {
+      const pos = geo.attributes.position;
+      const nor = geo.attributes.normal;
+      const col = geo.attributes.color;
+      for (let i = 0; i < pos.count; i++) {
+        positions.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+        normals.push(nor?.getX(i) || 0, nor?.getY(i) || 1, nor?.getZ(i) || 0);
+        colors.push(col?.getX(i) || 1, col?.getY(i) || 1, col?.getZ(i) || 1);
+      }
+    }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    out.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    out.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    out.computeBoundingSphere();
+    return out;
+  }
+
+  function buildProceduralGroup(entry, key, capacity) {
+    if (groups.has(key)) return;
+    const wheelSet = new Set(entry.wheels || []);
+    const proxyInverse = entry.mesh.matrixWorld.clone().invert();
+    const bodyGeometries = [];
+    const wheelBuckets = new Map();
+    entry.wheels.forEach((pivot, i) => wheelBuckets.set(pivot, { index: i, geos: [] }));
+    const color = new THREE.Color();
+
+    entry.mesh.updateWorldMatrix(true, true);
+    entry.mesh.traverse(o => {
+      if (!o.isMesh) return;
+      let wheel = false;
+      let p = o.parent;
+      while (p) {
+        if (wheelSet.has(p)) { wheel = true; break; }
+        p = p.parent;
+      }
+      const source = o.geometry.clone();
+      if (!source.attributes.normal) source.computeVertexNormals();
+      const mat = o.material;
+      const matColor = Array.isArray(mat) ? mat[0]?.color : mat?.color;
+      color.copy(matColor || new THREE.Color(0xffffff));
+      let geo;
+      if (wheel) {
+        let pivot = o.parent;
+        while (pivot && !wheelSet.has(pivot)) pivot = pivot.parent;
+        if (pivot) {
+          pivot.updateWorldMatrix(true, false);
+          geo = source.applyMatrix4(pivot.matrixWorld.clone().invert().multiply(o.matrixWorld));
+        }
+        if (!geo) geo = source;
+        const colors = new Float32Array(geo.attributes.position.count * 3);
+        for (let i = 0; i < geo.attributes.position.count; i++) {
+          colors[i * 3] = color.r;
+          colors[i * 3 + 1] = color.g;
+          colors[i * 3 + 2] = color.b;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        wheelBuckets.get(pivot)?.geos.push(geo);
+      } else {
+        geo = source.applyMatrix4(proxyInverse.clone().multiply(o.matrixWorld));
+        const colors = new Float32Array(geo.attributes.position.count * 3);
+        for (let i = 0; i < geo.attributes.position.count; i++) {
+          colors[i * 3] = color.r;
+          colors[i * 3 + 1] = color.g;
+          colors[i * 3 + 2] = color.b;
+        }
+        geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+        bodyGeometries.push(geo);
+      }
+    });
+
+    const addMerged = (geometries, kind, wheelIndex = -1) => {
+      if (!geometries.length) return;
+      let geo = mergeColoredGeometries(geometries);
+      geo.computeBoundingSphere();
+      const mat = kind === 'wheel'
+        ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.08 })
+        : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.12 });
+      const im = new THREE.InstancedMesh(geo, mat, capacity);
+      im.count = 0;
+      im.frustumCulled = false;
+      im.castShadow = kind === 'body';
+      im.receiveShadow = true;
+      im.visible = false;
+      im.name = `traffic-${key}-${kind}`;
+      if (kind === 'body') im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(capacity * 3), 3);
+      scene.add(im);
+      meshes.push({ im, kind, wheelIndex });
+    };
+
+    const meshes = [];
+    addMerged(bodyGeometries, 'body');
+    wheelBuckets.forEach(bucket => addMerged(bucket.geos, 'wheel', bucket.index));
+    groups.set(key, { meshes, template: { procedural: true }, capacity });
+  }
+
   // Attach a traffic vehicle ({ mesh, wheels, type }) once its model is ready
-  function bind(entry, index) {
+  function bind(entry, index, proceduralCounts) {
     if (bound.has(entry.mesh)) return;
     const keys = TYPE_MODELS[entry.type];
     if (!keys) return;
@@ -95,6 +198,13 @@ function create({ scene, camera }) {
     const key = keys[index % keys.length];
     const binding = { proxy: entry.mesh, wheels: entry.wheels, key, paint: PAINTS[(index * 5 + 3) % PAINTS.length], entry };
     bindings.push(binding);
+    if (entry.type === 'bus' || entry.type === 'motorcycle') {
+      entry.mesh.traverse(o => { if (o.isMesh) o.visible = false; });
+      buildProceduralGroup(entry, key, proceduralCounts[key] || 1);
+      binding.ready = true;
+      binding.entry.len = entry.type === 'bus' ? 7.1 : 2.2;
+      return;
+    }
     MellowVehicles.load(key).then(template => {
       // hide the box model, keep the proxy group and wheel pivots that the traffic AI animates
       entry.mesh.traverse(o => { if (o.isMesh) o.visible = false; });
@@ -104,12 +214,19 @@ function create({ scene, camera }) {
   }
 
   function setEntries(list) {
-    list.forEach((entry, i) => bind(entry, i));
     // capacity per model = number of cars that may use it
     const counts = {};
-    bindings.forEach(b => { counts[b.key] = (counts[b.key] || 0) + 1; });
+    list.forEach((entry, i) => {
+      const keys = TYPE_MODELS[entry.type];
+      if (keys) {
+        const key = keys[i % keys.length];
+        counts[key] = (counts[key] || 0) + 1;
+      }
+    });
+    list.forEach((entry, i) => bind(entry, i, counts));
     for (const [key, n] of Object.entries(counts)) {
       if (groups.has(key)) continue;
+      if (key === 'bus' || key === 'motorcycle') continue;
       MellowVehicles.load(key).then(t => { if (!groups.has(key)) buildGroup(key, t, n); });
     }
   }
@@ -131,14 +248,50 @@ function create({ scene, camera }) {
     setLamps(headlights, exposure);
     for (const g of groups.values()) g.meshes.forEach(m => { m.im.count = 0; });
     const camPos = camera.position;
+    camera.getWorldDirection(forward);
     for (const b of bindings) {
       if (!b.ready || !b.proxy.visible) continue;
       const g = groups.get(b.key);
       if (!g) continue;
       const p = b.proxy.position;
       if (Math.abs(p.x - camPos.x) > MAX_DIST || Math.abs(p.z - camPos.z) > MAX_DIST) continue;
+      const dx = p.x - camPos.x, dz = p.z - camPos.z;
+      if (Math.hypot(dx, dz) > MAX_DIST) continue;
+      tmpV.set(dx, 0, dz);
+      if (tmpV.dot(forward) < -8) continue;
       b.proxy.updateMatrix();
       const base = b.proxy.matrix;   // proxies are direct scene children
+      if (g.template.procedural) {
+        for (const m of g.meshes) {
+          const im = m.im;
+          if (m.kind === 'body') {
+            const i = im.count;
+            if (i >= g.capacity) continue;
+            im.setMatrixAt(i, base);
+            im.setColorAt(i, tmpColor.setHex(b.paint));
+            im.count = i + 1;
+          } else {
+            const pivot = b.wheels[m.wheelIndex];
+            if (!pivot) continue;
+            const i = im.count;
+            if (i >= g.capacity) continue;
+            pivot.updateWorldMatrix(true, false);
+            b.proxy.updateWorldMatrix(true, false);
+            invProxy.copy(b.proxy.matrixWorld).invert();
+            tmpM2.multiplyMatrices(invProxy, pivot.matrixWorld);
+            if (pivot.children[0]) {
+              const spin = pivot.children[0].rotation.x;
+              e.set(spin, 0, 0, 'XYZ');
+              qSteer.setFromEuler(e);
+              tmpM2.multiply(new THREE.Matrix4().makeRotationFromQuaternion(qSteer));
+            }
+            tmpM.multiplyMatrices(base, tmpM2);
+            im.setMatrixAt(i, tmpM);
+            im.count = i + 1;
+          }
+        }
+        continue;
+      }
       const wheels = g.template.parts.wheels;
       for (const m of g.meshes) {
         const im = m.im;

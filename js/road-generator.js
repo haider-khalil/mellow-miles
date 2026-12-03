@@ -1047,7 +1047,8 @@
     function tiledInstances(items, geo, material, place, opts = {}) {
       const buckets = new Map();
       items.forEach(item => {
-        const key = Math.floor(item.x / PROP_TILE) + ':' + Math.floor(item.z / PROP_TILE);
+        const size = opts.tile || PROP_TILE;
+        const key = Math.floor(item.x / size) + ':' + Math.floor(item.z / size);
         if (!buckets.has(key)) buckets.set(key, []);
         buckets.get(key).push(item);
       });
@@ -1083,7 +1084,7 @@
         mesh.castShadow = Boolean(opts.cast);
         mesh.receiveShadow = Boolean(opts.receive);
         group.add(mesh);
-        propTiles.push({ mesh, cx, cz, maxDist: opts.maxDist || Infinity });
+        propTiles.push({ mesh, cx, cz, maxDist: opts.maxDist || Infinity, minDist: opts.minDist || 0, tile: opts.tile || PROP_TILE });
       });
     }
 
@@ -1145,19 +1146,39 @@
       [jitterBlob(0.85, 1, 22, 1.6), 0.1, 4.6, 0.05],
       [jitterBlob(0.6, 1, 23, 1.7), 0, 6.0, 0]
     ]), 1.6, 7.0);
+    // Distant level of detail: the same blobs as plain icosahedra (a quarter of the triangles)
+    const broadCrownFar = shadeCrown(mergeBlobs([
+      [jitterBlob(1.6, 0, 11, 0.8), 0, 4.1, 0],
+      [jitterBlob(1.3, 0, 12, 0.85), 1.15, 3.7, 0.35],
+      [jitterBlob(1.25, 0, 13, 0.85), -1.05, 3.8, -0.4],
+      [jitterBlob(1.1, 0, 15, 0.9), -0.3, 4.9, 0.6]
+    ]), 2.6, 5.6);
+    const columnCrownFar = shadeCrown(mergeBlobs([
+      [jitterBlob(1.0, 0, 21, 1.5), 0, 3.0, 0],
+      [jitterBlob(0.9, 0, 22, 1.6), 0.1, 4.6, 0.05],
+      [jitterBlob(0.65, 0, 23, 1.7), 0, 6.0, 0]
+    ]), 1.6, 7.0);
     const trunkGeo = new THREE.CylinderGeometry(0.14, 0.26, 3.2, 7, 1, true);
     trunkGeo.translate(0, 1.6, 0);
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3d25, roughness: 0.9 });
     const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.88, flatShading: true });
     trees.forEach((t, i) => { t.yaw = (i * 2.399) % (Math.PI * 2); });
     const placeTree = (t, put) => put(t.x, t.y, t.z, t.yaw, t.s, t.s * (t.kind === 1 ? 0.9 : 1.0), t.s);
-    const treeOpts = { cast: true, receive: true, maxScale: 1.6, maxDist: 560 };
+    // Trees use smaller tiles than other props so near/far detail switches close to the camera.
+    // Near tiles: full crowns that cast shadows; far tiles: low-detail crowns without shadows.
+    const TREE_TILE = 160, TREE_NEAR = 110;
+    const near = { tile: TREE_TILE, cast: true, receive: true, maxScale: 1.6, maxDist: TREE_NEAR };
+    const far = { tile: TREE_TILE, receive: true, maxScale: 1.6, minDist: TREE_NEAR, maxDist: 560 };
     const greens = [0x5a9a3c, 0x6aa845, 0x4e8a36, 0x7aa84a];
-    tiledInstances(trees, trunkGeo, trunkMat, placeTree, treeOpts);
-    tiledInstances(trees.filter(t => t.kind !== 1), broadCrown, crownMat, placeTree,
-      Object.assign({ color: t => greens[Math.floor(Math.abs(t.x * 7 + t.z * 13)) % greens.length] }, treeOpts));
-    tiledInstances(trees.filter(t => t.kind === 1), columnCrown, crownMat, placeTree,
-      Object.assign({ color: t => (Math.floor(Math.abs(t.x + t.z)) % 2 ? 0x3f8048 : 0x3a7440) }, treeOpts));
+    const broadColor = t => greens[Math.floor(Math.abs(t.x * 7 + t.z * 13)) % greens.length];
+    const columnColor = t => (Math.floor(Math.abs(t.x + t.z)) % 2 ? 0x3f8048 : 0x3a7440);
+    const broadTrees = trees.filter(t => t.kind !== 1), columnTrees = trees.filter(t => t.kind === 1);
+    tiledInstances(trees, trunkGeo, trunkMat, placeTree, near);
+    tiledInstances(trees, trunkGeo, trunkMat, placeTree, Object.assign({}, far, { maxDist: 300 }));
+    tiledInstances(broadTrees, broadCrown, crownMat, placeTree, Object.assign({ color: broadColor }, near));
+    tiledInstances(broadTrees, broadCrownFar, crownMat, placeTree, Object.assign({ color: broadColor }, far));
+    tiledInstances(columnTrees, columnCrown, crownMat, placeTree, Object.assign({ color: columnColor }, near));
+    tiledInstances(columnTrees, columnCrownFar, crownMat, placeTree, Object.assign({ color: columnColor }, far));
 
     // Street lamps
     const poleGeo = new THREE.CylinderGeometry(0.08, 0.13, 7.2, 6, 1, true);
@@ -1239,9 +1260,9 @@
     function updateLod(camX, camZ) {
       for (let i = 0; i < propTiles.length; i++) {
         const t = propTiles[i];
-        if (t.maxDist === Infinity) continue;
-        const d = Math.hypot(t.cx - camX, t.cz - camZ) - PROP_TILE * 0.75;
-        const vis = d < t.maxDist;
+        if (t.maxDist === Infinity && !t.minDist) continue;
+        const d = Math.hypot(t.cx - camX, t.cz - camZ);
+        const vis = d < t.maxDist && d >= (t.minDist || 0);
         if (t.mesh.visible !== vis) t.mesh.visible = vis;
       }
     }

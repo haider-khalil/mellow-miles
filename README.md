@@ -33,6 +33,8 @@ Code layout: `src/main.js` loads the systems in `js/` (city, traffic, missions, 
 - ACES filmic tone mapping with exposure set per weather; distance fog takes its colour from the sky's horizon.
 - Sun shadows follow the car and are snapped to shadow-map texels, so they don't shimmer.
 - Bloom applies only to real highlights (sun, lamps, glints), never to the sky itself.
+- Trees use tile-based detail: full crowns cast shadows within 110 m, while 160 m tiles switch to low-detail crowns and 300 m trunk cutoffs outside that range to reduce GPU cost without gaps.
+- Traffic signal poles, mast arms, housings and back plates are batched into one vertex-coloured mesh, with signal bulbs kept in one InstancedMesh whose per-bulb colours change with each signal phase.
 
 Settings → Graphics Quality:
 

@@ -12,8 +12,42 @@
   const ALL_RED = 1.5;
   const COLORS = { red: 0xff2a2a, amber: 0xffb020, green: 0x22e06b, off: 0x1d1f24 };
 
+  // Merge indexed/non-indexed geometries (position, normal, per-vertex colour) into one
+  function mergeColored(THREE, parts) {
+    let nv = 0, ni = 0;
+    parts.forEach(({ geo }) => { nv += geo.attributes.position.count; ni += geo.index ? geo.index.count : geo.attributes.position.count; });
+    const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), col = new Float32Array(nv * 3);
+    const idx = new Uint32Array(ni);
+    let vo = 0, io = 0;
+    const c = new THREE.Color();
+    parts.forEach(({ geo, color }) => {
+      const P = geo.attributes.position, N = geo.attributes.normal;
+      c.copy(color);
+      for (let i = 0; i < P.count; i++) {
+        const k = (vo + i) * 3;
+        pos[k] = P.getX(i); pos[k + 1] = P.getY(i); pos[k + 2] = P.getZ(i);
+        nor[k] = N.getX(i); nor[k + 1] = N.getY(i); nor[k + 2] = N.getZ(i);
+        col[k] = c.r; col[k + 1] = c.g; col[k + 2] = c.b;
+      }
+      if (geo.index) for (let i = 0; i < geo.index.count; i++) idx[io++] = geo.index.getX(i) + vo;
+      else for (let i = 0; i < P.count; i++) idx[io++] = i + vo;
+      vo += P.count;
+    });
+    const out = new THREE.BufferGeometry();
+    out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+    out.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    out.setIndex(new THREE.BufferAttribute(idx, 1));
+    out.computeBoundingSphere();
+    return out;
+  }
+
   function createSignals(network, group, THREE) {
     const controllers = new Map();
+    // Signals are assembled from small parts in a detached root, then baked into two draws:
+    // one merged mesh for all poles/heads and one instanced mesh for all bulbs.
+    const buildRoot = new THREE.Group();
+    let bulbCount = 0;
     const poleMat = new THREE.MeshStandardMaterial({ color: 0x3f4752, metalness: 0.55, roughness: 0.45 });
     const housingMat = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.6 });
     const backMat = new THREE.MeshStandardMaterial({ color: 0x0b0c0f, roughness: 0.8 });
@@ -35,7 +69,7 @@
         offset: Math.random() * 40,
         cycle: groups.length * (GREEN + AMBER + ALL_RED),
         armGroup: new Map(),
-        mats: groups.map(() => ['red', 'amber', 'green'].map(() => new THREE.MeshBasicMaterial({ color: COLORS.off }))),
+        mats: groups.map(() => ['red', 'amber', 'green'].map(() => ({ bulb: true, indices: [] }))),
         lastState: groups.map(() => '')
       };
       groups.forEach((g, gi) => g.forEach(a => ctrl.armGroup.set(a, gi)));
@@ -68,7 +102,7 @@
           pole.add(mast);
           pole.add(makeHead(ctrl.mats[gi], 4.85, reach));
         }
-        group.add(pole);
+        buildRoot.add(pole);
         // Median-side repeater on divided roads
         if (arm.edge.divided) {
           const mx = node.x + arm.out.x * (arm.trim + 5.9);
@@ -80,7 +114,7 @@
           s2.scale.y = 0.85;
           s2.position.y = 1.7;
           rep.add(s2, makeHead(ctrl.mats[gi], 2.75, 0));
-          group.add(rep);
+          buildRoot.add(rep);
         }
         City.addCircleCollider(network, px, pz, 0.25, -1, 4, 'pole');
       });
@@ -94,11 +128,46 @@
       back.position.z = -0.19;
       head.add(back, housing);
       mats.forEach((mat, i) => {
-        const bulb = new THREE.Mesh(bulbGeo, mat);
+        const bulb = new THREE.Object3D();
+        bulb.userData.lamp = mat;
         bulb.position.set(0, 0.34 - i * 0.34, 0.15);
         head.add(bulb);
+        bulbCount++;
       });
       return head;
+    }
+
+    // Bake: static parts -> one vertex-coloured mesh; bulbs -> one InstancedMesh
+    buildRoot.updateMatrixWorld(true);
+    const parts = [];
+    const bulbs = new THREE.InstancedMesh(bulbGeo, new THREE.MeshBasicMaterial({ color: 0xffffff }), Math.max(1, bulbCount));
+    const offColor = new THREE.Color(COLORS.off);
+    let bi = 0;
+    buildRoot.traverse(o => {
+      if (o.isMesh) {
+        parts.push({ geo: o.geometry.clone().applyMatrix4(o.matrixWorld), color: o.material.color });
+      } else if (o.userData.lamp) {
+        bulbs.setMatrixAt(bi, o.matrixWorld);
+        bulbs.setColorAt(bi, offColor);
+        o.userData.lamp.indices.push(bi++);
+      }
+    });
+    bulbs.count = bi;
+    bulbs.computeBoundingSphere();
+    bulbs.name = 'signal-bulbs';
+    if (parts.length) {
+      const merged = new THREE.Mesh(mergeColored(THREE, parts),
+        new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.35, roughness: 0.6 }));
+      merged.name = 'signal-poles';
+      group.add(merged);
+      parts.forEach(p => p.geo.dispose());
+    }
+    if (bi) group.add(bulbs);
+    const lampColor = new THREE.Color();
+    function setLamp(lamp, hex) {
+      lampColor.setHex(hex);
+      lamp.indices.forEach(i => bulbs.setColorAt(i, lampColor));
+      bulbs.instanceColor.needsUpdate = true;
     }
 
     let time = 0;
@@ -124,9 +193,9 @@
           if (ctrl.lastState[gi] === state) return;
           ctrl.lastState[gi] = state;
           const [r, a, gm] = ctrl.mats[gi];
-          r.color.setHex(state === 'red' ? COLORS.red : COLORS.off);
-          a.color.setHex(state === 'amber' ? COLORS.amber : COLORS.off);
-          gm.color.setHex(state === 'green' ? COLORS.green : COLORS.off);
+          setLamp(r, state === 'red' ? COLORS.red : COLORS.off);
+          setLamp(a, state === 'amber' ? COLORS.amber : COLORS.off);
+          setLamp(gm, state === 'green' ? COLORS.green : COLORS.off);
         });
       });
     }
