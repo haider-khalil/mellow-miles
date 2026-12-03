@@ -6,12 +6,14 @@ export async function createCityPhysics(network) {
   const controller = world.createCharacterController(0.02);
   controller.setUp({ x: 0, y: 1, z: 0 });
   controller.setSlideEnabled(true);
+  controller.setNormalNudgeFactor(0.02);
   controller.disableAutostep();
   controller.disableSnapToGround();
+  const colliderTags = new Map();
 
+  const staticBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+  staticBody.userData = { tag: 'static-city' };
   for (const c of network.rapierColliders || []) {
-    const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
-    body.userData = { tag: c.tag || 'obstacle' };
 
     let halfHeight = Math.max(0.25, (c.y1 - c.y0) * 0.5);
     let cy = c.y0 + halfHeight;
@@ -37,13 +39,21 @@ export async function createCityPhysics(network) {
       colliderDesc = RAPIER.ColliderDesc.cuboid(c.r, halfHeight, length * 0.5);
     }
 
-    body.setTranslation({ x: cx, y: cy, z: cz }, true);
-    if (yaw) {
-      body.setRotation({ x: 0, y: Math.sin(yaw * 0.5), z: 0, w: Math.cos(yaw * 0.5) }, true);
-    }
-    world.createCollider(colliderDesc
+    const collider = world.createCollider(colliderDesc
       .setFriction(0.8)
-      .setRestitution(c.tag === 'median' ? 0.1 : 0.2), body);
+      .setRestitution(c.tag === 'median' ? 0.1 : 0.2),
+      staticBody
+    );
+    colliderTags.set(collider.handle, c.tag || 'obstacle');
+    collider.setTranslationWrtParent({ x: cx, y: cy, z: cz });
+    if (yaw) {
+      collider.setRotationWrtParent({
+        x: 0,
+        y: Math.sin(yaw * 0.5),
+        z: 0,
+        w: Math.cos(yaw * 0.5)
+      });
+    }
   }
 
   let player = null;
@@ -53,6 +63,8 @@ export async function createCityPhysics(network) {
   let lastZ = 0;
   let initialized = false;
   const trafficBodies = new Map();
+  let syncMs = 0;
+  let trafficMs = 0;
 
   function ensurePlayer(width, length, height) {
     if (!player) {
@@ -63,7 +75,7 @@ export async function createCityPhysics(network) {
       playerDims.width === width && playerDims.length === length && playerDims.height === height) return;
     if (playerCollider) world.removeCollider(playerCollider, true);
     playerCollider = world.createCollider(
-      RAPIER.ColliderDesc.cuboid(width * 0.5, height * 0.5, length * 0.5)
+      RAPIER.ColliderDesc.roundCuboid(width * 0.5, height * 0.5, length * 0.5, 0.08)
         .setFriction(0.75)
         .setRestitution(0.05),
       player
@@ -72,6 +84,7 @@ export async function createCityPhysics(network) {
   }
 
   function syncAndStep({ prevX, prevZ, x, y, z, yaw, vx, vz, width, length, height }) {
+    const started = performance.now();
     ensurePlayer(width, length, height);
 
     const teleported = !initialized || Math.hypot(x - lastX, z - lastZ) > 15;
@@ -94,8 +107,17 @@ export async function createCityPhysics(network) {
       initialized = true;
       lastX = x;
       lastZ = z;
+      syncMs = performance.now() - started;
       return { x, z, vx, vz, contacts: [] };
     }
+
+    player.setTranslation({ x: prevX, y: y + height * 0.5, z: prevZ }, true);
+    player.setRotation({
+      x: 0,
+      y: Math.sin(yaw * 0.5),
+      z: 0,
+      w: Math.cos(yaw * 0.5)
+    }, true);
 
     const desired = { x: x - prevX, y: 0, z: z - prevZ };
     controller.computeColliderMovement(playerCollider, desired);
@@ -105,21 +127,19 @@ export async function createCityPhysics(network) {
     const resolvedZ = prevZ + movement.z;
     const contacts = [];
 
-    const blockedX = desired.x - movement.x;
-    const blockedZ = desired.z - movement.z;
     for (let i = 0; i < controller.numComputedCollisions(); i++) {
       const collision = controller.computedCollision(i);
       if (!collision) continue;
 
-      const tag = collision.collider?.parent()?.userData?.tag || 'obstacle';
+      const tag = collision.collider ? (colliderTags.get(collision.collider.handle) || 'obstacle') : 'obstacle';
       const restitution = tag === 'median' ? 0.1 : 0.2;
-      let nx = blockedX;
-      let nz = blockedZ;
-      if (Math.abs(nx) < 0.002 && Math.abs(nz) < 0.002) {
-        const normal = collision.normal1 || collision.normal2;
-        if (!normal) continue;
-        nx = normal.x || 0;
-        nz = normal.z || 0;
+      let normal = collision.normal1 || collision.normal2;
+      if (!normal) continue;
+      let nx = normal.x || 0;
+      let nz = normal.z || 0;
+      if (nx * vx + nz * vz < 0) {
+        nx = -nx;
+        nz = -nz;
       }
       const normalLength = Math.hypot(nx, nz);
       if (normalLength < 0.001) continue;
@@ -144,16 +164,17 @@ export async function createCityPhysics(network) {
 
     lastX = resolvedX;
     lastZ = resolvedZ;
+    syncMs = performance.now() - started;
     return { x: resolvedX, z: resolvedZ, vx, vz, contacts };
   }
 
   function syncTraffic(pool, playerX, playerZ) {
+    const started = performance.now();
     for (const [vehicle, proxy] of trafficBodies) {
       const active = vehicle.active &&
         Math.hypot(vehicle.worldX - playerX, vehicle.worldZ - playerZ) <= 120;
       if (!active) {
-        proxy.collider.setEnabled(false);
-        proxy.body.setEnabled(false);
+        world.removeRigidBody(proxy.body);
         trafficBodies.delete(vehicle);
       }
     }
@@ -176,7 +197,7 @@ export async function createCityPhysics(network) {
         proxy = { body, collider };
         trafficBodies.set(vehicle, proxy);
       }
-      const yaw = Math.atan2(-vehicle.hx, vehicle.hz);
+      const yaw = Math.atan2(vehicle.hx, vehicle.hz);
       proxy.body.setEnabled(true);
       proxy.collider.setEnabled(true);
       proxy.body.setNextKinematicTranslation({
@@ -191,6 +212,7 @@ export async function createCityPhysics(network) {
         w: Math.cos(yaw * 0.5)
       });
     }
+    trafficMs = performance.now() - started;
   }
 
   function dispose() {
@@ -204,6 +226,10 @@ export async function createCityPhysics(network) {
     dispose,
     get world() { return world; },
     get player() { return player; },
-    get playerCollider() { return playerCollider; }
+    get playerCollider() { return playerCollider; },
+    get trafficProxyCount() { return trafficBodies.size; },
+    get bodyCount() { return world.bodies.len(); },
+    get syncMs() { return syncMs; },
+    get trafficMs() { return trafficMs; }
   };
 }
