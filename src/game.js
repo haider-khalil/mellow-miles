@@ -3429,10 +3429,12 @@
           state.z = result.z;
           state.vx = result.vx;
           state.vz = result.vz;
-          for (const contact of result.contacts || []) {
-            if (contact.impactSpeed > 3) {
-              registerVehicleImpact(Math.min(24, contact.impactSpeed * 0.9));
-            }
+          const strongestImpact = (result.contacts || []).reduce(
+            (best, contact) => Math.max(best, contact.impactSpeed),
+            0
+          );
+          if (strongestImpact > 3) {
+            registerVehicleImpact(Math.min(24, strongestImpact * 0.9));
           }
           cityPhysics.syncTraffic(cityTraffic ? cityTraffic.pool : [], state.x, state.z);
           return;

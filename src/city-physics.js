@@ -74,7 +74,7 @@ export async function createCityPhysics(network) {
     );
     collider.setEnabled(false);
     body.setEnabled(false);
-    trafficPool.push({ body, collider, vehicle: null });
+    trafficPool.push({ body, collider, vehicle: null, halfWidth: 0, halfLength: 0 });
   }
   world.step();
   let syncMs = 0;
@@ -110,6 +110,7 @@ export async function createCityPhysics(network) {
         z: 0,
         w: Math.cos(yaw * 0.5)
       }, true);
+      world.step();
       initialized = true;
       lastX = x;
       lastZ = z;
@@ -124,6 +125,7 @@ export async function createCityPhysics(network) {
       z: 0,
       w: Math.cos(yaw * 0.5)
     }, true);
+    world.step();
 
     const desired = { x: x - prevX, y: 0, z: z - prevZ };
     controller.computeColliderMovement(playerCollider, desired);
@@ -132,6 +134,7 @@ export async function createCityPhysics(network) {
     const resolvedX = prevX + movement.x;
     const resolvedZ = prevZ + movement.z;
     const contacts = [];
+    const contactsByCollider = new Map();
 
     for (let i = 0; i < controller.numComputedCollisions(); i++) {
       const collision = controller.computedCollision(i);
@@ -156,8 +159,14 @@ export async function createCityPhysics(network) {
         vx -= (1 + restitution) * lost * ux;
         vz -= (1 + restitution) * lost * uz;
       }
-      contacts.push({ tag, nx: ux, nz: uz, impactSpeed: Math.max(0, lost) });
+      const handle = collision.collider ? collision.collider.handle : `${tag}:${i}`;
+      const impactSpeed = Math.max(0, lost);
+      const existing = contactsByCollider.get(handle);
+      if (!existing || impactSpeed > existing.impactSpeed) {
+        contactsByCollider.set(handle, { tag, nx: ux, nz: uz, impactSpeed });
+      }
     }
+    for (const contact of contactsByCollider.values()) contacts.push(contact);
 
     player.setTranslation({ x: resolvedX, y: y + height * 0.5, z: resolvedZ }, true);
     player.setRotation({
@@ -186,10 +195,16 @@ export async function createCityPhysics(network) {
       }
     }
 
+    const nearest = (pool || [])
+      .filter(vehicle => vehicle.active && Math.hypot(vehicle.worldX - playerX, vehicle.worldZ - playerZ) <= 120)
+      .sort((a, b) =>
+        Math.hypot(a.worldX - playerX, a.worldZ - playerZ) -
+        Math.hypot(b.worldX - playerX, b.worldZ - playerZ)
+      )
+      .slice(0, trafficPool.length);
+
     let index = 0;
-    for (const vehicle of pool || []) {
-      if (!vehicle.active) continue;
-      if (Math.hypot(vehicle.worldX - playerX, vehicle.worldZ - playerZ) > 120) continue;
+    for (const vehicle of nearest) {
       let proxy = trafficBodies.get(vehicle);
       if (!proxy) {
         while (index < trafficPool.length && trafficPool[index].vehicle) index++;
@@ -197,6 +212,13 @@ export async function createCityPhysics(network) {
         proxy = trafficPool[index++];
         trafficBodies.set(vehicle, proxy);
         proxy.vehicle = vehicle;
+      }
+      const halfWidth = Math.max(0.5, (vehicle.width || 1.8) * 0.5);
+      const halfLength = Math.max(1, (vehicle.len || 4) * 0.5);
+      if (proxy.halfWidth !== halfWidth || proxy.halfLength !== halfLength) {
+        proxy.collider.setHalfExtents({ x: halfWidth, y: 0.75, z: halfLength });
+        proxy.halfWidth = halfWidth;
+        proxy.halfLength = halfLength;
       }
       const yaw = Math.atan2(vehicle.hx, vehicle.hz);
       proxy.body.setEnabled(true);
