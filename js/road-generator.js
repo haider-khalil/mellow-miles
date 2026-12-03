@@ -118,6 +118,59 @@
       const pt = (sx, sy, sz) => [cx + X[0] * sx * hx + Z[0] * sz * hz, cy + sy * hy, cz + X[1] * sx * hx + Z[1] * sz * hz];
       this.hexa([pt(-1, -1, -1), pt(1, -1, -1), pt(1, -1, 1), pt(-1, -1, 1), pt(-1, 1, -1), pt(1, 1, -1), pt(1, 1, 1), pt(-1, 1, 1)], uvScale);
     }
+    // Triangle wound so its normal points away from (ox, oy, oz)
+    triAway(a, b, c, ox, oy, oz) {
+      const P = this.p;
+      const ux = P[b * 3] - P[a * 3], uy = P[b * 3 + 1] - P[a * 3 + 1], uz = P[b * 3 + 2] - P[a * 3 + 2];
+      const vx = P[c * 3] - P[a * 3], vy = P[c * 3 + 1] - P[a * 3 + 1], vz = P[c * 3 + 2] - P[a * 3 + 2];
+      const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+      const fx = (P[a * 3] + P[b * 3] + P[c * 3]) / 3 - ox, fy = (P[a * 3 + 1] + P[b * 3 + 1] + P[c * 3 + 1]) / 3 - oy, fz = (P[a * 3 + 2] + P[b * 3 + 2] + P[c * 3 + 2]) / 3 - oz;
+      if (nx * fx + ny * fy + nz * fz >= 0) this.i.push(a, b, c);
+      else this.i.push(a, c, b);
+    }
+    // Dome on a circular base: h = height, onion > 0 bulges the middle (Mughal onion dome)
+    dome(cx, y0, cz, r, h = r, onion = 0, seg = 14, rings = 7) {
+      let prev = null;
+      for (let k = 0; k <= rings; k++) {
+        const t = k / rings;
+        const rr = r * Math.cos((t * Math.PI) / 2) * (1 + onion * Math.sin(t * Math.PI));
+        const yy = y0 + h * Math.sin((t * Math.PI) / 2);
+        const row = [];
+        for (let s = 0; s <= seg; s++) {
+          const a = (s / seg) * Math.PI * 2;
+          row.push(this.v(cx + Math.cos(a) * rr, yy, cz + Math.sin(a) * rr, (s / seg) * 4, t * 2));
+        }
+        if (prev) {
+          for (let s = 0; s < seg; s++) {
+            this.triAway(prev[s], prev[s + 1], row[s + 1], cx, y0, cz);
+            this.triAway(prev[s], row[s + 1], row[s], cx, y0, cz);
+          }
+        }
+        prev = row;
+      }
+    }
+    // Tapered round shaft (bottom radius r0, top radius r1) with a flat top
+    frustum(cx, y0, cz, r0, r1, h, seg = 12) {
+      for (let k = 0; k < seg; k++) {
+        const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2;
+        const ia = this.v(cx + Math.cos(a0) * r0, y0, cz + Math.sin(a0) * r0, k / seg, 0);
+        const ib = this.v(cx + Math.cos(a1) * r0, y0, cz + Math.sin(a1) * r0, (k + 1) / seg, 0);
+        const ic = this.v(cx + Math.cos(a1) * r1, y0 + h, cz + Math.sin(a1) * r1, (k + 1) / seg, 1);
+        const id = this.v(cx + Math.cos(a0) * r1, y0 + h, cz + Math.sin(a0) * r1, k / seg, 1);
+        this.triAway(ia, ib, ic, cx, y0 + h / 2, cz);
+        this.triAway(ia, ic, id, cx, y0 + h / 2, cz);
+      }
+      this.disk(cx, y0 + h, cz, r1, seg);
+    }
+    cone(cx, y0, cz, r, h, seg = 8) {
+      const tip = this.v(cx, y0 + h, cz, 0.5, 1);
+      for (let s = 0; s < seg; s++) {
+        const a0 = (s / seg) * Math.PI * 2, a1 = ((s + 1) / seg) * Math.PI * 2;
+        const i0 = this.v(cx + Math.cos(a0) * r, y0, cz + Math.sin(a0) * r, s / seg, 0);
+        const i1 = this.v(cx + Math.cos(a1) * r, y0, cz + Math.sin(a1) * r, (s + 1) / seg, 0);
+        this.triAway(i0, i1, tip, cx, y0, cz);
+      }
+    }
     // Beam between two points (bottom at a.y / b.y), width across, height up
     beam(ax, ay, az, bx, by, bz, width, height) {
       let dx = bx - ax, dz = bz - az;
@@ -141,7 +194,13 @@
     cyl(cx, y0, cz, r, h, seg = 10, uvScale = 3) {
       for (let k = 0; k < seg; k++) {
         const a0 = (k / seg) * Math.PI * 2, a1 = ((k + 1) / seg) * Math.PI * 2;
-        this.wall(cx + Math.cos(a0) * r, cz + Math.sin(a0) * r, cx + Math.cos(a1) * r, cz + Math.sin(a1) * r, y0, y0 + h, y0, y0 + h, uvScale);
+        const x0 = cx + Math.cos(a0) * r, z0 = cz + Math.sin(a0) * r, x1 = cx + Math.cos(a1) * r, z1 = cz + Math.sin(a1) * r;
+        const u0 = (k * r * 2 * Math.PI) / seg / uvScale, u1 = ((k + 1) * r * 2 * Math.PI) / seg / uvScale;
+        const ia = this.v(x0, y0, z0, u0, y0 / uvScale), ib = this.v(x1, y0, z1, u1, y0 / uvScale);
+        const ic = this.v(x1, y0 + h, z1, u1, (y0 + h) / uvScale), id = this.v(x0, y0 + h, z0, u0, (y0 + h) / uvScale);
+        const my = y0 + h / 2;   // wind outward (away from the axis)
+        this.triAway(ia, ib, ic, cx, my, cz);
+        this.triAway(ia, ic, id, cx, my, cz);
       }
       this.disk(cx, y0 + h, cz, r, seg, uvScale);
     }
@@ -234,6 +293,92 @@
   const SHOP_NAMES = ['CHAI KHANA', 'TAILORS', 'MOBILE ZONE', 'KARYANA STORE', 'PHARMACY', 'SWEETS & BAKERS', 'NIHARI HOUSE', 'JEWELLERS', 'BOOK DEPOT', 'CLOTH HOUSE', 'TIKKA CORNER', 'ELECTRONICS', 'PAAN SHOP', 'SHOE MART', 'PHOTO STUDIO', 'GENERAL STORE'];
   const SIGN_COLORS = ['#b91c1c', '#15803d', '#1d4ed8', '#a16207', '#7e22ce', '#0f766e', '#c2410c', '#be123c'];
 
+  // Shop boards and rooftop adverts for the commercial streets: one 4 x 8 atlas of 2:1 boards.
+  // Rows 0-5 are shop boards (generic names, English and Urdu), rows 6-7 are billboard adverts.
+  // All names are invented or generic trades: no real brands or businesses.
+  const SIGN_ATLAS_COLS = 4, SIGN_ATLAS_ROWS = 8, SIGN_SHOP_CELLS = 24, SIGN_AD_CELLS = 8;
+  const SHOP_BOARDS = [
+    ['LAHORE TAILORS', 'لاہور ٹیلرز'], ['NEW MOBILE CENTRE', 'نیو موبائل سنٹر'], ['PUNJAB MEDICAL STORE', 'پنجاب میڈیکل سٹور'],
+    ['MADINA CLOTH HOUSE', 'مدینہ کلاتھ ہاؤس'], ['SHAN BAKERS & SWEETS', 'شان بیکرز'], ['NOOR JEWELLERS', 'نور جیولرز'],
+    ['IQBAL BOOK DEPOT', 'اقبال بک ڈپو'], ['CHAUDHRY TRAVELS', 'چوہدری ٹریولز'], ['CITY OPTICIANS', 'سٹی آپٹیشنز'],
+    ['ROYAL PHOTO STUDIO', 'رائل فوٹو سٹوڈیو'], ['KHAN ELECTRONICS', 'خان الیکٹرانکس'], ['MUGHAL CARPETS', 'مغل کارپٹس'],
+    ['ANARKALI FABRICS', 'انارکلی فیبرکس'], ['STAR COMPUTERS', 'سٹار کمپیوٹرز'], ['FAMILY CLINIC', 'فیملی کلینک'],
+    ['GHAURI SHOES', 'غوری شوز'], ['BUTT KARAHI', 'بٹ کڑاہی'], ['ENGLISH LANGUAGE ACADEMY', 'انگلش اکیڈمی'],
+    ['FANCY LIGHTS', 'فینسی لائٹس'], ['AL-NOOR STATIONERS', 'النور سٹیشنرز'], ['PAK SPORTS', 'پاک سپورٹس'],
+    ['RAVI DRY CLEANERS', 'راوی ڈرائی کلینرز'], ['MALL ROAD WATCHES', 'مال روڈ واچز'], ['DESI GHEE SWEETS', 'دیسی گھی سویٹس']
+  ];
+  const AD_BOARDS = [
+    ['MONSOON SALE', 'UP TO 50% OFF', '#0f766e', '#facc15'], ['LAWN COLLECTION', 'NEW SEASON 2026', '#be185d', '#fff1f2'],
+    ['FRESH CHAI', 'OPEN 24 HOURS', '#7c2d12', '#fde68a'], ['COOL INVERTER AC', 'SAVE ON EVERY BILL', '#1d4ed8', '#e0f2fe'],
+    ['NEW HOUSING SCHEME', 'BOOK YOUR PLOT TODAY', '#166534', '#dcfce7'], ['MOBILE PACKAGES', 'MORE DATA, LESS PRICE', '#6d28d9', '#ede9fe'],
+    ['SCHOOL ADMISSIONS', 'OPEN NOW', '#b45309', '#fffbeb'], ['FAST INTERNET', 'FIBRE FOR YOUR HOME', '#0e7490', '#ecfeff']
+  ];
+  function drawSignAtlas(ctx, w, h) {
+    const cw = w / SIGN_ATLAS_COLS, ch = h / SIGN_ATLAS_ROWS;
+    const R = rng(4242);
+    const fitText = (text, maxW, size, weight, family) => {
+      let s = size;
+      do { ctx.font = `${weight} ${s}px ${family}`; s -= 2; } while (ctx.measureText(text).width > maxW && s > 10);
+    };
+    const URDU_FONT = '"Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Segoe UI", Tahoma, Arial, sans-serif';
+    const LATIN_FONT = '"Inter", "Arial Black", Arial, sans-serif';
+    for (let i = 0; i < SIGN_ATLAS_COLS * SIGN_ATLAS_ROWS; i++) {
+      const x = (i % SIGN_ATLAS_COLS) * cw, y = Math.floor(i / SIGN_ATLAS_COLS) * ch;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, cw, ch);
+      ctx.clip();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      if (i < SIGN_SHOP_CELLS) {
+        const [en, ur] = SHOP_BOARDS[i];
+        const bg = SIGN_COLORS[i % SIGN_COLORS.length];
+        const light = R() < 0.3;
+        ctx.fillStyle = light ? '#f8f5ec' : bg;
+        ctx.fillRect(x, y, cw, ch);
+        ctx.strokeStyle = light ? bg : 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(x + 6, y + 6, cw - 12, ch - 12);
+        const ink = light ? bg : '#ffffff';
+        ctx.fillStyle = ink;
+        const urduFirst = i % 3 !== 2;
+        if (urduFirst) {
+          fitText(ur, cw - 36, 46, 'bold', URDU_FONT);
+          ctx.fillText(ur, x + cw / 2, y + ch * 0.42);
+          fitText(en, cw - 40, 20, '800', LATIN_FONT);
+          ctx.fillStyle = light ? '#1f2937' : '#fde68a';
+          ctx.fillText(en, x + cw / 2, y + ch * 0.8);
+        } else {
+          fitText(en, cw - 36, 34, '900', LATIN_FONT);
+          ctx.fillText(en, x + cw / 2, y + ch * 0.4);
+          fitText(ur, cw - 40, 26, 'bold', URDU_FONT);
+          ctx.fillStyle = light ? '#1f2937' : '#fde68a';
+          ctx.fillText(ur, x + cw / 2, y + ch * 0.76);
+        }
+      } else {
+        const [head, sub, bg, fg] = AD_BOARDS[(i - SIGN_SHOP_CELLS) % AD_BOARDS.length];
+        const g = ctx.createLinearGradient(x, y, x + cw, y + ch);
+        g.addColorStop(0, bg);
+        g.addColorStop(1, '#0f172a');
+        ctx.fillStyle = g;
+        ctx.fillRect(x, y, cw, ch);
+        ctx.fillStyle = fg;
+        ctx.beginPath();
+        ctx.arc(x + cw * 0.86, y + ch * 0.3, ch * 0.42, 0, Math.PI * 2);
+        ctx.globalAlpha = 0.25;
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.textAlign = 'left';
+        fitText(head, cw * 0.86, 34, '900', LATIN_FONT);
+        ctx.fillText(head, x + 14, y + ch * 0.38);
+        fitText(sub, cw * 0.8, 18, '700', LATIN_FONT);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(sub, x + 14, y + ch * 0.72);
+      }
+      ctx.restore();
+    }
+  }
+
   // Facade styles. wall = flat colour (procedural) or tint over a real wall texture (see src/city-materials.js)
   const FACADE_DEFS = [
     { wall: '#8a4b2e', trim: '#4a2412', glass: '#d6a35a', style: 'jharokha', texture: 'medieval_red_brick', tint: '#ffffff' },
@@ -241,9 +386,18 @@
     { wall: '#e8dcc0', trim: '#8c2f1f', glass: '#3a2a20', style: 'arch', texture: 'painted_plaster_wall', tint: '#fff1d6' },
     { wall: '#d9a77a', trim: '#6b4a33', glass: '#2f3e48', style: 'market', texture: 'beige_wall_001', tint: '#f2c9a0' },
     { wall: '#2d4c63', trim: '#9fb4c4', glass: '#3b86a8', style: 'glass', texture: 'concrete_tile_facade', tint: '#c9d6e0' },
-    { wall: '#5c6f73', trim: '#c9d3d6', glass: '#5fa3a8', style: 'glass', texture: 'grey_plaster', tint: '#d4dcdc' }
+    { wall: '#5c6f73', trim: '#c9d3d6', glass: '#5fa3a8', style: 'glass', texture: 'grey_plaster', tint: '#d4dcdc' },
+    // Mall Road styles (real-map buildings and the colonial/market infill):
+    // 6 red brick with cream stone arches (Museum, Tollinton, colleges); 7 cream colonial verandahs (GPO,
+    // Assembly, Faletti's); 8 commercial plaza (tinted glass bands, AC units); 9 white modern ribbon windows
+    { wall: '#9a4a32', trim: '#eadcbf', glass: '#2a2420', style: 'colonial', texture: 'medieval_red_brick', tint: '#f3d9cc', floorH: 4.4 },
+    { wall: '#e3c993', trim: '#fbf4e2', glass: '#241f1b', style: 'verandah', texture: 'painted_plaster_wall', tint: '#f6dfae', floorH: 4.4 },
+    { wall: '#b9b3a7', trim: '#e4e0d8', glass: '#2c3e4a', style: 'plaza', texture: 'grey_plaster', tint: '#efe9df' },
+    { wall: '#eceae4', trim: '#fdfdfb', glass: '#38505e', style: 'ribbon', texture: 'painted_plaster_wall', tint: '#ffffff' }
   ];
   const FACADE_TILE_W = 21.6, FACADE_TILE_H = 19.8, FACADE_GRID = 6;
+  // One texture tile always holds 6 floors; storey height sets how tall the tile is in metres
+  const FACADE_TILE_HS = FACADE_DEFS.map(d => (d.floorH ? d.floorH * FACADE_GRID : FACADE_TILE_H));
 
   // Draws one facade tile. layer:
   //   'albedo'   colours (over opts.wallImg when given, else flat noise)
@@ -284,8 +438,70 @@
     } else {
       fill('#000', 0, 0, w, h);
     }
+    const archPath = (x0, y0, aw, ah) => {
+      ctx.beginPath();
+      ctx.moveTo(x0, y0 + ah);
+      ctx.lineTo(x0, y0 + aw / 2);
+      ctx.arc(x0 + aw / 2, y0 + aw / 2, aw / 2, Math.PI, 0);
+      ctx.lineTo(x0 + aw, y0 + ah);
+      ctx.closePath();
+    };
+    const shade = layer === 'albedo' ? 'rgba(0,0,0,0.28)' : null;
+    // Mall Road styles: returns true when the cell is fully drawn
+    function drawMallCell(style, c, f, glassColor) {
+      const x0 = c * cw, y0 = f * fh;
+      if (style === 'colonial') {
+        // tall arched window in a cream stone surround with a keystone; pilaster every second bay
+        const aw = cw * 0.42, ah = fh * 0.66, ax = x0 + (cw - aw) / 2, ay = y0 + fh * 0.2;
+        ctx.fillStyle = paint.trim;
+        archPath(ax - 7 * px, ay - 7 * px, aw + 14 * px, ah + 14 * px);
+        ctx.fill();
+        ctx.fillStyle = glassColor;
+        archPath(ax, ay, aw, ah);
+        ctx.fill();
+        fill(paint.trim, ax + aw / 2 - 5 * px, ay - 10 * px, 10 * px, 12 * px);            // keystone
+        fill(paint.trim, ax - 12 * px, ay + ah, aw + 24 * px, 8 * px);                      // sill
+        if (layer === 'albedo') fill('rgba(255,255,255,0.08)', ax + 4 * px, ay + aw * 0.5, aw * 0.18, ah - aw * 0.5);
+        if (c % 2 === 0) fill(paint.trim, x0 - 7 * px, y0, 14 * px, fh);
+        return true;
+      }
+      if (style === 'verandah') {
+        // deep arcade: wide arched opening in shade, white pilasters, balustrade
+        const aw = cw - 22 * px, ah = fh * 0.78, ax = x0 + 11 * px, ay = y0 + fh * 0.16;
+        ctx.fillStyle = glassColor;
+        archPath(ax, ay, aw, ah);
+        ctx.fill();
+        if (layer === 'albedo') {
+          ctx.fillStyle = 'rgba(80,60,40,0.35)';                                            // back wall and door in the shade
+          ctx.fillRect(ax + aw * 0.3, ay + ah * 0.35, aw * 0.4, ah * 0.65);
+        }
+        fill(paint.trim, x0 - 11 * px, y0, 22 * px, fh);                                    // pilaster
+        fill(paint.trim, ax, ay + ah * 0.74, aw, 6 * px);                                   // balustrade rail
+        for (let k = 1; k < 7; k++) fill(paint.trim, ax + (aw * k) / 7 - 2 * px, ay + ah * 0.74, 4 * px, ah * 0.26);
+        return true;
+      }
+      if (style === 'plaza') {
+        // tinted glass band with mullions, concrete spandrel, an AC unit on some bays
+        const gy = y0 + fh * 0.3, gh = fh * 0.46;
+        fill(paint.frame, x0, gy - 5 * px, cw, gh + 10 * px);
+        fill(glassColor, x0 + 4 * px, gy, cw - 8 * px, gh);
+        if (layer === 'albedo') fill('rgba(255,255,255,0.12)', x0 + 10 * px, gy + 4 * px, cw * 0.18, gh - 8 * px);
+        if ((c * 7 + f * 3) % 5 === 0) fill(layer === 'albedo' ? '#d9d9d2' : paint.trim, x0 + cw * 0.3, gy + gh + 10 * px, cw * 0.4, fh * 0.12);
+        return true;
+      }
+      if (style === 'ribbon') {
+        // continuous window ribbon with vertical sun fins
+        const gy = y0 + fh * 0.28, gh = fh * 0.44;
+        fill(glassColor, x0, gy, cw, gh);
+        if (layer === 'albedo') fill('rgba(255,255,255,0.14)', x0 + 6 * px, gy + 3 * px, cw * 0.25, gh - 6 * px);
+        fill(paint.trim, x0 - 5 * px, y0, 10 * px, fh);
+        if (shade) fill(shade, x0 + 5 * px, gy, 8 * px, gh);
+        return true;
+      }
+      return false;
+    }
     for (let f = 0; f < n; f++) {
-      fill(paint.trim, 0, f * fh, w, 5 * px);
+      fill(paint.trim, 0, f * fh, w, (def.style === 'colonial' || def.style === 'verandah' ? 14 : 5) * px);
       for (let c = 0; c < n; c++) {
         const lit = R() < 0.22;                 // drawn in every layer to keep the random sequence aligned
         const tone = R();
@@ -297,6 +513,7 @@
           if (layer === 'albedo') fill('rgba(255,255,255,0.18)', c * cw + 8 * px, f * fh + 12 * px, 6 * px, fh - 22 * px);
           continue;
         }
+        if (drawMallCell(def.style, c, f, glassColor)) continue;
         if (def.style === 'arch') {
           ctx.fillStyle = paint.frame;
           ctx.beginPath();
@@ -435,9 +652,10 @@
   // ---------------------------------------------------------------------------
   // World creation
   // ---------------------------------------------------------------------------
-  function createWorld(deps) {
+  // map (optional): a real-street city map from assets/maps/ (see js/road-network.js buildNetwork)
+  function createWorld(deps, map) {
     const t0 = performance.now();
-    const network = City.buildNetwork();
+    const network = City.buildNetwork(map);
     City.junctions.assignPriorities(network);
     const group = new THREE.Group();
     group.name = 'mellow-city';
@@ -676,7 +894,7 @@
     // -------------------------------------------------------------------------
     // Ground (with holes for the canal and the underpass trench) + canal
     // -------------------------------------------------------------------------
-    const EXT = 1150;
+    const EXT = map && map.ext ? map.ext : 1150;
     const shape = new THREE.Shape();
     shape.moveTo(-EXT, EXT);
     shape.lineTo(EXT, EXT);
@@ -694,7 +912,7 @@
       path.closePath();
       shape.holes.push(path);
     };
-    addHole(canalPoly);
+    if (canal.samples.length > 1) addHole(canalPoly);
     network.trenches.forEach(t => addHole(t.poly));
     const groundGeo = new THREE.ShapeGeometry(shape, 1);
     groundGeo.rotateX(-Math.PI / 2);
@@ -740,10 +958,33 @@
     // -------------------------------------------------------------------------
     // Parks and landmark sites (reserved before buildings)
     // -------------------------------------------------------------------------
-    const parks = [
+    const parks = map ? [] : [
       { x: -560, z: -560, r: 82 },
       { x: -560, z: 560, r: 80 }
     ];
+    // Real parks and lawns (map polygons): flat grass with trees, kept clear of buildings
+    const parkPolys = [];
+    if (map && map.parks) {
+      const pr = rng(4242);
+      map.parks.forEach(pk => {
+        const poly = pk.poly;
+        if (poly.length < 3) return;
+        parkPolys.push(poly);
+        const contour = poly.map(([x, z]) => new THREE.Vector2(x, z));
+        const tris = THREE.ShapeUtils.triangulateShape(contour, []);
+        const idx = poly.map(([x, z]) => B.park.v(x, -0.035, z, x / 5, z / 5));
+        tris.forEach(([a, b, c]) => B.park.up(idx[a], idx[b], idx[c]));
+        let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+        poly.forEach(([x, z]) => { minX = Math.min(minX, x); maxX = Math.max(maxX, x); minZ = Math.min(minZ, z); maxZ = Math.max(maxZ, z); });
+        const count = Math.min(60, Math.floor(((maxX - minX) * (maxZ - minZ)) / 700));
+        for (let k = 0; k < count; k++) {
+          const x = minX + pr() * (maxX - minX), z = minZ + pr() * (maxZ - minZ);
+          if (!U.pointInPoly(x, z, poly) || City.corridorHit(network, x, z, 2)) continue;
+          trees.push({ x, y: -0.03, z, s: 0.9 + pr() * 0.6, kind: k % 4 === 0 ? 1 : 0 });
+          City.addCircleCollider(network, x, z, 0.4, -1, 4, 'tree');
+        }
+      });
+    }
     parks.forEach(pk => {
       B.park.disk(pk.x, -0.035, pk.z, pk.r, 48, 5);
       reserved.push({ x: pk.x, z: pk.z, r: pk.r + 6 });
@@ -757,7 +998,7 @@
         trees.push({ x: pk.x + Math.cos(a) * (pk.r - 3), y: -0.03, z: pk.z + Math.sin(a) * (pk.r - 3), s: 1.1, kind: 0 });
       }
     });
-    const landmarkSites = [
+    const landmarkSites = map ? [] : [
       { fn: deps.createBadshahiMosque, x: -200, z: -580, yaw: 0, scale: 1, r: 15, reserve: 46 },
       { fn: deps.createMinarEPakistan, x: -560, z: -560, yaw: 0, scale: 1, r: 9.5, reserve: 0 },
       { fn: deps.createShahiQilaGate, x: -560, z: -800, yaw: 0, scale: 1.2, r: 15, reserve: 34 }
@@ -768,7 +1009,7 @@
 
     // Roadside features (chai dhabas, walled-city gate)
     const chaiZones = [];
-    const roadsideSpots = [
+    const roadsideSpots = map ? [] : [
       { at: [562, 70], kind: 'chai', side: -1 },
       { at: [-120, 567], kind: 'chai', side: 1 },
       { at: [-110, -110], kind: 'chai', side: -1 },
@@ -798,22 +1039,24 @@
     // Buildings (merged per tile and material)
     // -------------------------------------------------------------------------
     const buildingGrid = new City.Grid(30);
+    const outlineGrid = new City.Grid(40);   // every building outline (real and filler), for the forecourts
+    const aprons = [];                       // forecourts are laid once every building is placed
     const tileBuilders = new Map();
-    const TILE = 275;
+    const TILE = 550;   // big tiles: fewer draw calls matter more than finer culling on laptop GPUs
     function tileBuilder(x, z, kind) {
       const key = Math.floor((x + 2000) / TILE) + ':' + Math.floor((z + 2000) / TILE) + ':' + kind;
       let b = tileBuilders.get(key);
       if (!b) {
-        b = { kind, builder: new MeshBuilder(kind === 'roof') };
+        b = { kind, builder: new MeshBuilder(kind === 'roof' || kind === 'orn' || kind.startsWith('facade')) };
         tileBuilders.set(key, b);
       }
       return b.builder;
     }
     const STYLES = {
-      old: { facades: [0, 3], floors: [2, 4], depth: [9, 13], width: [8, 13], gap: 0.6, setback: 0.6, shops: 0.95 },
-      colonial: { facades: [2], floors: [2, 3], depth: [14, 19], width: [18, 26], gap: 7, setback: 5, shops: 0.35 },
-      gulberg: { facades: [4, 5, 1], floors: [4, 10], depth: [14, 20], width: [16, 24], gap: 6, setback: 4, shops: 0.7 },
-      market: { facades: [1, 3, 0], floors: [3, 5], depth: [10, 15], width: [10, 15], gap: 1.2, setback: 1.2, shops: 1.0 }
+      old: { facades: [0, 3], floors: [2, 4], depth: [9, 13], width: [8, 13], gap: 0.6, setback: 1.0, shops: 0.95 },   // setback must clear the 0.8 m road margin
+      colonial: { facades: [6, 7, 2], floors: [2, 3], depth: [14, 19], width: [18, 26], gap: 7, setback: 5, shops: 0.35 },
+      gulberg: { facades: [4, 5, 9, 8], floors: [4, 10], depth: [14, 20], width: [16, 24], gap: 6, setback: 4, shops: 0.7 },
+      market: { facades: [8, 1, 3, 0], floors: [3, 5], depth: [10, 15], width: [10, 15], gap: 1.2, setback: 1.2, shops: 1.0 }
     };
     function district(x, z) {
       if (x < -300 && z < 330) return 'old';
@@ -823,66 +1066,672 @@
     }
     const R = rng(20251202);
     const range = ([a, b]) => a + R() * (b - a);
-    let buildingCount = 0;
+    let buildingCount = 0, footprintsSkipped = 0;
 
-    function footprintOk(cx, cz, hx, hz, yaw) {
+    function pointFree(x, z) {
+      if (Math.abs(x) > EXT - 40 || Math.abs(z) > EXT - 40) return false;
+      if (City.corridorHit(network, x, z, 0.8)) return false;
+      if (network.canalDistance(x, z) < half + 9) return false;
+      if (network.inTrench(x, z)) return false;
+      if (reserved.some(r => Math.hypot(x - r.x, z - r.z) < r.r)) return false;
+      if (parkPolys.some(poly => U.pointInPoly(x, z, poly))) return false;
+      return true;
+    }
+    function footprintOk(cx, cz, hx, hz, yaw, skipNeighbours = false) {
       const co = Math.cos(yaw), si = Math.sin(yaw);
       const pts = [[0, 0], [-1, -1], [1, -1], [1, 1], [-1, 1], [0, -1], [0, 1], [-1, 0], [1, 0]];
       for (const [sx, sz] of pts) {
-        const x = cx + co * sx * hx + si * sz * hz, z = cz - si * sx * hx + co * sz * hz;
-        if (Math.abs(x) > EXT - 40 || Math.abs(z) > EXT - 40) return false;
-        if (City.corridorHit(network, x, z, 0.8)) return false;
-        if (network.canalDistance(x, z) < half + 9) return false;
-        if (network.inTrench(x, z)) return false;
-        if (reserved.some(r => Math.hypot(x - r.x, z - r.z) < r.r)) return false;
+        if (!pointFree(cx + co * sx * hx + si * sz * hz, cz - si * sx * hx + co * sz * hz)) return false;
       }
+      if (skipNeighbours) return true;
       const rad = Math.hypot(hx, hz) * 0.9;
       for (const o of buildingGrid.query(cx, cz)) {
+        if (o.real) continue;   // real outlines are tested exactly (overlapsReal)
         if (Math.hypot(o.x - cx, o.z - cz) < o.r + rad) return false;
       }
       return true;
     }
 
-    function addBuilding(cx, cz, hx, hz, yaw, styleKey) {
-      const st = STYLES[styleKey];
-      const floors = Math.round(range(st.floors));
-      const hasShops = R() < st.shops;
-      const shopH = hasShops ? 4.0 : 0;
-      const topY = shopH + floors * 3.3;
-      const fi = st.facades[Math.floor(R() * st.facades.length)];
-      if (hasShops) {
-        const sb = tileBuilder(cx, cz, R() < 0.5 ? 'shop' : 'shop2');
-        sb.shell(cx, cz, hx, hz, yaw, 0, shopH, 24, 4, Math.floor(R() * 4) * 0.25, 0);
+    // ---- Polygon helpers (rings are [[x, z], ...], either winding) ----
+    const ringArea = ring => {
+      let a = 0;
+      for (let i = 0; i < ring.length; i++) {
+        const p = ring[i], q = ring[(i + 1) % ring.length];
+        a += p[0] * q[1] - q[0] * p[1];
       }
-      tileBuilder(cx, cz, 'facade' + fi).shell(cx, cz, hx, hz, yaw, shopH, topY, FACADE_TILE_W, FACADE_TILE_H, R(), 0);
-      const roof = tileBuilder(cx, cz, 'roof');
-      const roofColors = [0x9e978b, 0x8c8478, 0xb3a58f, 0x7c7468];
-      roof.setColor(roofColors[Math.floor(R() * roofColors.length)]);
+      return a / 2;
+    };
+    // Unit outward normal of edge a->b for a ring whose signed area has sign s
+    const edgeOut = (a, b, s) => {
+      const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
+      return s > 0 ? [dz / L, -dx / L] : [-dz / L, dx / L];
+    };
+    function insetRing(ring, d) {
+      const n = ring.length, s = Math.sign(ringArea(ring));
+      const out = [];
+      for (let i = 0; i < n; i++) {
+        const a = ring[(i + n - 1) % n], p = ring[i], b = ring[(i + 1) % n];
+        const n1 = edgeOut(a, p, s), n2 = edgeOut(p, b, s);
+        const k = -d / Math.max(0.4, 1 + n1[0] * n2[0] + n1[1] * n2[1]);
+        out.push([p[0] + (n1[0] + n2[0]) * k, p[1] + (n1[1] + n2[1]) * k]);
+      }
+      const a0 = ringArea(ring), a1 = ringArea(out);
+      return Math.sign(a1) === s && Math.abs(a1) > Math.abs(a0) * 0.35 ? out : null;
+    }
+    function ringFree(ring) {
+      for (let i = 0; i < ring.length; i++) {
+        const a = ring[i], b = ring[(i + 1) % ring.length];
+        const steps = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 5));
+        for (let k = 0; k < steps; k++) {
+          const t = k / steps;
+          if (!pointFree(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)) return false;
+        }
+      }
+      return true;
+    }
+    function ringCentroid(ring) {
+      let A = 0, x = 0, z = 0;
+      for (let i = 0; i < ring.length; i++) {
+        const p = ring[i], q = ring[(i + 1) % ring.length], c = p[0] * q[1] - q[0] * p[1];
+        A += c; x += (p[0] + q[0]) * c; z += (p[1] + q[1]) * c;
+      }
+      if (Math.abs(A) < 1e-6) return [ring.reduce((s, p) => s + p[0], 0) / ring.length, ring.reduce((s, p) => s + p[1], 0) / ring.length];
+      return [x / (3 * A), z / (3 * A)];
+    }
+    function randomInside(ring, margin = 1.5) {
+      let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+      ring.forEach(p => { x0 = Math.min(x0, p[0]); x1 = Math.max(x1, p[0]); z0 = Math.min(z0, p[1]); z1 = Math.max(z1, p[1]); });
+      for (let k = 0; k < 10; k++) {
+        const x = x0 + R() * (x1 - x0), z = z0 + R() * (z1 - z0);
+        if ([[0, 0], [margin, 0], [-margin, 0], [0, margin], [0, -margin]].every(([dx, dz]) => U.pointInPoly(x + dx, z + dz, ring))) return [x, z];
+      }
+      return null;
+    }
+    // Outward-facing wall quad from a to c (sign: winding sign of the ring it belongs to)
+    function quadWall(b, a, c, sign, y0, y1, u0, u1, v0, v1) {
+      if (sign > 0) [u0, u1] = [u1, u0];   // keep textures (shop names) reading left to right from outside
+      const ia = b.v(a[0], y0, a[1], u0, v0), ib = b.v(c[0], y0, c[1], u1, v0);
+      const ic = b.v(c[0], y1, c[1], u1, v1), id = b.v(a[0], y1, a[1], u0, v1);
+      // tri(a0, b0, b1) faces (-dz, dx); the outward side is (dz, -dx) when sign > 0
+      if (sign > 0) { b.tri(ia, ic, ib); b.tri(ia, id, ic); } else { b.tri(ia, ib, ic); b.tri(ia, ic, id); }
+    }
+    function roofCap(b, ring, holes, y, down = false) {
+      const contour = ring.map(p => new THREE.Vector2(p[0], p[1]));
+      const hs = holes.map(h => h.map(p => new THREE.Vector2(p[0], p[1])));
+      let faces;
+      try { faces = THREE.ShapeUtils.triangulateShape(contour, hs); } catch (e) { return; }
+      const all = contour.concat(...hs);
+      const idx = all.map(p => b.v(p.x, y, p.y, p.x / 4, p.y / 4));
+      faces.forEach(f => (down ? b.down(idx[f[0]], idx[f[1]], idx[f[2]]) : b.up(idx[f[0]], idx[f[1]], idx[f[2]])));
+    }
+    // Shop board / advert quad between p0 and p1, facing `out`, textured from one atlas cell
+    function signQuad(b, p0, p1, out, y0, y1, cell, mirror) {
+      const col = cell % SIGN_ATLAS_COLS, row = Math.floor(cell / SIGN_ATLAS_COLS);
+      let u0 = col / SIGN_ATLAS_COLS, u1 = (col + 1) / SIGN_ATLAS_COLS;
+      if (mirror) [u0, u1] = [u1, u0];
+      const v1 = 1 - row / SIGN_ATLAS_ROWS, v0 = 1 - (row + 1) / SIGN_ATLAS_ROWS;
+      const ia = b.v(p0[0], y0, p0[1], u0, v0), ib = b.v(p1[0], y0, p1[1], u1, v0);
+      const ic = b.v(p1[0], y1, p1[1], u1, v1), id = b.v(p0[0], y1, p0[1], u0, v1);
+      const bx = (p0[0] + p1[0]) / 2 - out[0], bz = (p0[1] + p1[1]) / 2 - out[1], by = (y0 + y1) / 2;
+      b.triAway(ia, ib, ic, bx, by, bz);
+      b.triAway(ia, ic, id, bx, by, bz);
+    }
+
+    // ---- Styles: facade choices, colours and shop/sign density ----
+    const STYLE_FACADES = {
+      brick: [6], cream: [7, 7, 2], plaza: [8, 8, 1, 3], modern: [9, 9, 4, 5], old: [0, 3, 1], market: [8, 1, 3, 0],
+      colonial: [6, 7, 2], gulberg: [4, 5, 9, 8], church: [6], mosque: [2], tomb: [2], pavilion: [2], cinema: [8], station: [9]
+    };
+    const SHOP_ODDS = { plaza: 0.9, market: 1, old: 0.95, cinema: 1, colonial: 0.35, cream: 0.25, gulberg: 0.7 };
+    const SIGN_ODDS = { plaza: 0.62, market: 0.5, old: 0.38, gulberg: 0.25 };
+    // Per-building tints keep neighbours from looking identical (multiplied over the facade texture)
+    const TINTS = {
+      brick: [0xffffff, 0xf3e3da, 0xe9d3c4, 0xfff2e8, 0xdcc4b6],
+      plaster: [0xffffff, 0xfff3dc, 0xf6e6c4, 0xf3dccc, 0xe3eedb, 0xf9edc0, 0xe8e4f2, 0xf0f0ea],
+      modern: [0xffffff, 0xeef2f4, 0xe2e7ea, 0xf5f0e6]
+    };
+    const tintOf = fi => {
+      const list = fi === 0 || fi === 6 ? TINTS.brick : fi === 4 || fi === 5 || fi >= 8 ? TINTS.modern : TINTS.plaster;
+      return list[Math.floor(R() * list.length)];
+    };
+    const TRIM = [0x5a2e18, 0xe9dfc8, 0xf4ead4, 0xe8cfa8, 0xb9c6cf, 0xc9d3d6, 0xeadcbf, 0xfbf4e2, 0xd9d4ca, 0xfafaf7];
+    const ROOF_COLORS = [0x9e978b, 0x8c8478, 0xb3a58f, 0x7c7468];
+    const HERITAGE = new Set([0, 2, 6, 7]);
+
+    // Builds one building from its footprint. o: { style, levels, feats, color, shops, facade }
+    function buildStructure(ring, holes, o) {
+      const style = o.style;
+      const area = Math.abs(ringArea(ring));
+      const choices = STYLE_FACADES[style] || STYLE_FACADES.market;
+      const fi = o.facade != null ? o.facade : choices[Math.floor(R() * choices.length)];
+      const tileH = FACADE_TILE_HS[fi], floorH = tileH / FACADE_GRID;
+      const open = style === 'pavilion' || style === 'canopy';
+      const levels = Math.max(1, o.levels || 1);
+      const hasShops = !open && R() < (o.shops != null ? o.shops : SHOP_ODDS[style] || 0);
+      const shopH = hasShops ? 4.0 : 0;
+      const topY = style === 'canopy' ? 5.2 : style === 'pavilion' ? 6.5 : shopH + levels * floorH;
+      const s = Math.sign(ringArea(ring)) || 1;
+      const n = ring.length;
+      const [ccx, ccz] = ringCentroid(ring);
+      const trim = TRIM[fi];
+      const fb = tileBuilder(ccx, ccz, 'facade' + fi);
+      fb.setColor(o.tint != null ? o.tint : tintOf(fi));
+      // ornaments share the roof mesh (same vertex-coloured material): one draw call fewer per tile
+      const roof = tileBuilder(ccx, ccz, 'roof');
+      const orn = roof;
+      const edges = ring.map((a, i) => {
+        const b = ring[(i + 1) % n];
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+        const out = edgeOut(a, b, s);
+        const dir = [(b[0] - a[0]) / (len || 1), (b[1] - a[1]) / (len || 1)];
+        const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
+        // an edge "faces the street" when a road corridor lies just outside it
+        const front = len >= 2.5 && Boolean(City.corridorHit(network, mx + out[0] * 9, mz + out[1] * 9, 6, { includeJunctions: false }));
+        return { a, b, len, out, dir, mx, mz, front, yaw: Math.atan2(-dir[1], dir[0]) };
+      });
+      const fronts = edges.filter(e => e.front).sort((p, q) => q.len - p.len);
+      const mainEdge = fronts[0] || edges.slice().sort((p, q) => q.len - p.len)[0];
+
+      if (!open) {
+        // Walls: shop fronts on street-facing edges, facade above (window rows line up with the floors)
+        const shopKind = R() < 0.5 ? 'shop' : 'shop2';
+        let u = R() * 3, su = Math.floor(R() * 4) * 0.25;
+        edges.forEach(e => {
+          const front = e.front && hasShops;
+          const y0 = front ? shopH : 0;
+          quadWall(fb, e.a, e.b, s, y0, topY, u, u + e.len / FACADE_TILE_W, (y0 - shopH) / tileH, (topY - shopH) / tileH);
+          if (front) {
+            quadWall(tileBuilder(ccx, ccz, shopKind), e.a, e.b, s, 0, shopH, su, su + e.len / 24, 0, 1);
+            su += e.len / 24;
+          }
+          u += e.len / FACADE_TILE_W;
+        });
+        holes.forEach(h => {
+          const hs = -Math.sign(ringArea(h));   // courtyard walls face into the courtyard
+          let hu = 0;
+          h.forEach((a, i) => {
+            const b = h[(i + 1) % h.length], len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            quadWall(fb, a, b, hs, 0, topY, hu, hu + len / FACADE_TILE_W, -shopH / tileH, (topY - shopH) / tileH);
+            hu += len / FACADE_TILE_W;
+          });
+        });
+        roof.setColor(ROOF_COLORS[Math.floor(R() * ROOF_COLORS.length)]);
+        roofCap(roof, ring, holes, topY);
+        // Parapet (cream on heritage buildings)
+        const heritage = HERITAGE.has(fi);
+        roof.setColor(heritage ? trim : 0x6e675d);
+        [ring, ...holes].forEach(rg => rg.forEach((a, i) => {
+          const b = rg[(i + 1) % rg.length];
+          roof.beam(a[0], topY, a[1], b[0], topY, b[1], 0.3, heritage ? 1.1 : 0.8);
+        }));
+        // Relief: cornice and first-floor string course on heritage facades, a slab edge on modern ones,
+        // pilasters on the street fronts of colonial buildings
+        if (heritage || fi === 9) {
+          orn.setColor(trim);
+          edges.forEach(e => {
+            orn.beam(e.a[0], topY - 0.55, e.a[1], e.b[0], topY - 0.55, e.b[1], heritage ? 0.9 : 1.2, heritage ? 0.5 : 0.3);
+            if (heritage && levels > 1) orn.beam(e.a[0], shopH + floorH - 0.25, e.a[1], e.b[0], shopH + floorH - 0.25, e.b[1], 0.6, 0.3);
+          });
+        }
+        if (fi === 6 || fi === 7) {
+          orn.setColor(trim);
+          edges.forEach(e => {
+            if (!e.front || e.len < 8) return;
+            const y0 = hasShops ? shopH : 0;
+            const count = Math.max(2, Math.round(e.len / 7.2) + 1);
+            for (let k = 0; k < count; k++) {
+              const t = 0.6 + ((e.len - 1.2) * k) / (count - 1);
+              orn.box(e.a[0] + e.dir[0] * t + e.out[0] * 0.12, (y0 + topY) / 2, e.a[1] + e.dir[1] * t + e.out[1] * 0.12, 0.38, (topY - y0) / 2, 0.2, e.yaw);
+            }
+          });
+        }
+        // Rooftop clutter: water tanks, stair rooms (mumty), a dish or mast on modern blocks
+        const plain = style === 'mosque' || style === 'tomb' || style === 'church' || style === 'station';
+        if (!plain) {
+          const tanks = heritage ? Math.floor(R() * 2) : 1 + Math.floor(R() * 2);
+          for (let k = 0; k < tanks; k++) {
+            const p = randomInside(ring, 1.2);
+            if (!p) break;
+            roof.setColor(R() < 0.6 ? 0x1f2328 : 0x2d5fa8);
+            roof.cyl(p[0], topY, p[1], 0.65, 1.2, 7);
+          }
+          if (!heritage && area > 60 && R() < 0.65) {
+            const p = randomInside(ring, 2.2);
+            if (p) {
+              roof.setColor(0xb3ab9c);
+              roof.box(p[0], topY + 1.3, p[1], 1.4, 1.3, 1.25, mainEdge.yaw);
+            }
+          }
+          if ((style === 'modern' || style === 'gulberg') && R() < 0.4) {
+            roof.setColor(0x252a31);
+            roof.box(ccx, topY + 2.2, ccz, Math.min(Math.sqrt(area) * 0.2, 5), 1.4, 0.15, mainEdge.yaw);
+          }
+        }
+        // Colliders: one thin box behind each outer wall
+        edges.forEach(e => {
+          if (e.len < 0.6) return;
+          City.addBoxCollider(network, e.mx - e.out[0] * 0.35, e.mz - e.out[1] * 0.35, e.len / 2 + 0.2, 0.35, e.yaw, -1, topY, 'building');
+        });
+      } else {
+        // Canopies (petrol stations, porches) and open pavilions: a slab on posts
+        orn.setColor(style === 'pavilion' ? 0xf4f1ea : 0xd8d8d6);
+        roofCap(orn, ring, [], topY);
+        roofCap(orn, ring, [], topY - 0.35, true);
+        edges.forEach(e => orn.beam(e.a[0], topY - 0.35, e.a[1], e.b[0], topY - 0.35, e.b[1], 0.25, 0.35));
+        ring.forEach(p => {
+          const ix = p[0] + (ccx - p[0]) * 0.06, iz = p[1] + (ccz - p[1]) * 0.06;
+          orn.cyl(ix, 0, iz, style === 'pavilion' ? 0.35 : 0.18, topY - 0.35, 8);
+          City.addCircleCollider(network, ix, iz, 0.4, -1, topY, 'pole');
+        });
+      }
+
+      // ---- Landmark features ----
+      const feats = (o.feats || '').split(',').filter(Boolean);
+      const span = Math.sqrt(area);
+      const domeColor = o.color === 'blue' ? 0x2f6fb0 : style === 'tomb' ? (R() < 0.5 ? 0xf2efe6 : 0x3f8f5a)
+        : style === 'mosque' ? 0xf2efe6 : style === 'brick' ? 0xe3d6b8 : 0xf4ead4;
+      const centreInside = U.pointInPoly(ccx, ccz, ring);
+      const chhatri = (x, z, y, sz, postCol, capCol) => {
+        orn.setColor(postCol);
+        [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => orn.box(x + a * sz * 0.8, y + 1.0, z + b * sz * 0.8, 0.13, 1.0, 0.13));
+        orn.box(x, y + 2.1, z, sz, 0.12, sz);
+        orn.setColor(capCol);
+        orn.dome(x, y + 2.22, z, sz * 0.82, sz * 0.95, 0.15, 10, 5);
+      };
+      // convex corners, far apart, pulled in toward the middle of the roof
+      const corners = (count, spacing, inset) => {
+        const cand = ring.filter((p, i) => {
+          const a = ring[(i + n - 1) % n], b = ring[(i + 1) % n];
+          const cross = (p[0] - a[0]) * (b[1] - p[1]) - (p[1] - a[1]) * (b[0] - p[0]);
+          return Math.sign(cross) === s;
+        }).sort((p, q) => Math.hypot(q[0] - ccx, q[1] - ccz) - Math.hypot(p[0] - ccx, p[1] - ccz));
+        const picked = [];
+        for (const p of cand) {
+          if (picked.length >= count) break;
+          const d = Math.hypot(p[0] - ccx, p[1] - ccz) || 1;
+          const q = [p[0] + ((ccx - p[0]) / d) * inset, p[1] + ((ccz - p[1]) / d) * inset];
+          if (!U.pointInPoly(q[0], q[1], ring)) continue;
+          if (picked.every(r => Math.hypot(r[0] - q[0], r[1] - q[1]) > spacing)) picked.push(q);
+        }
+        return picked;
+      };
+      if (feats.includes('dome') && centreInside) {
+        const tombish = style === 'mosque' || style === 'tomb';
+        const r0 = U.clamp(span * (tombish ? 0.3 : style === 'pavilion' ? 0.4 : 0.15), 2.2, style === 'pavilion' ? 3.4 : 9);
+        orn.setColor(trim);
+        orn.cyl(ccx, topY, ccz, r0 * 0.95, r0 * 0.45, 16);
+        orn.setColor(domeColor);
+        orn.dome(ccx, topY + r0 * 0.45, ccz, r0, r0 * 1.05, style === 'church' ? 0 : 0.14, 16, 8);
+        orn.setColor(0xc9a227);
+        orn.cone(ccx, topY + r0 * 1.5, ccz, Math.max(0.15, r0 * 0.06), r0 * 0.35 + 0.6, 6);
+      }
+      if (feats.includes('chhatri')) {
+        corners(4, 9, 1.8).forEach(p => chhatri(p[0], p[1], topY, 1.25, trim, domeColor));
+      }
+      if (feats.includes('minarets')) {
+        corners(4, 5, 0.9).forEach(p => {
+          orn.setColor(0xf2efe6);
+          orn.cyl(p[0], 0, p[1], 0.7, topY + 7, 10);
+          orn.box(p[0], topY + 7.1, p[1], 0.95, 0.12, 0.95);
+          chhatri(p[0], p[1], topY + 7.2, 0.7, 0xf2efe6, domeColor);
+        });
+      }
+      if (feats.includes('tower') && mainEdge) {
+        // clock tower over the main entrance (GPO)
+        const e = mainEdge, inset = 4.2;
+        const tx = e.mx - e.out[0] * inset, tz = e.mz - e.out[1] * inset;
+        if (U.pointInPoly(tx, tz, ring)) {
+          const th = 10, hw = 3.3;
+          orn.setColor(trim);
+          orn.box(tx, topY + th / 2, tz, hw, th / 2, hw, e.yaw);
+          orn.box(tx, topY + th + 0.2, tz, hw + 0.4, 0.2, hw + 0.4, e.yaw);
+          orn.setColor(0xfdfcf7);
+          orn.box(tx + e.out[0] * (hw + 0.05), topY + th - 2.4, tz + e.out[1] * (hw + 0.05), 1.25, 1.25, 0.06, e.yaw);
+          orn.setColor(0x2b2b2b);
+          orn.box(tx + e.out[0] * (hw + 0.1), topY + th - 2.4, tz + e.out[1] * (hw + 0.1), 0.06, 0.9, 0.04, e.yaw);
+          orn.setColor(domeColor);
+          orn.dome(tx, topY + th + 0.4, tz, hw * 0.9, hw * 1.1, 0.12, 14, 7);
+          [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => {
+            const px = tx + e.dir[0] * a * hw + e.out[0] * b * hw, pz = tz + e.dir[1] * a * hw + e.out[1] * b * hw;
+            orn.setColor(trim);
+            orn.cone(px, topY + th + 0.4, pz, 0.4, 2.4, 6);
+          });
+        }
+      }
+      if (feats.includes('spire') && mainEdge) {
+        // bell tower with a slate spire at the street end of the church
+        const e = mainEdge;
+        const end = Math.hypot(e.a[0] - ccx, e.a[1] - ccz) > Math.hypot(e.b[0] - ccx, e.b[1] - ccz) ? e.a : e.b;
+        const d = Math.hypot(end[0] - ccx, end[1] - ccz) || 1;
+        const tx = end[0] + ((ccx - end[0]) / d) * 4.2, tz = end[1] + ((ccz - end[1]) / d) * 4.2;
+        if (U.pointInPoly(tx, tz, ring)) {
+          const th = 12, hw = 2.8;
+          orn.setColor(0x8f4430);
+          orn.box(tx, (topY + th) / 2, tz, hw, (topY + th) / 2, hw, e.yaw);
+          orn.setColor(0xe6d8bd);
+          orn.box(tx, topY + th + 0.25, tz, hw + 0.35, 0.25, hw + 0.35, e.yaw);
+          orn.setColor(0x4f565e);
+          orn.cone(tx, topY + th + 0.5, tz, hw * 1.05, 11, 8);
+        }
+      }
+      if (feats.includes('portico') && mainEdge && mainEdge.front && mainEdge.len >= 10) {
+        // columned porch in front of the main door
+        const e = mainEdge, spanLen = Math.min(e.len * 0.5, 16), depth = 2.6;
+        const t0 = e.len / 2 - spanLen / 2;
+        const outerOk = [0, 0.5, 1].every(k => {
+          const t = t0 + spanLen * k;
+          return pointFree(e.a[0] + e.dir[0] * t + e.out[0] * depth, e.a[1] + e.dir[1] * t + e.out[1] * depth);
+        });
+        if (outerOk) {
+          const h = Math.min(topY - 0.5, floorH * 2);
+          const cols = Math.max(4, Math.round(spanLen / 3) + 1);
+          orn.setColor(0xfbf7ec);
+          for (let k = 0; k < cols; k++) {
+            const t = t0 + (spanLen * k) / (cols - 1);
+            const x = e.a[0] + e.dir[0] * t + e.out[0] * (depth - 0.4), z = e.a[1] + e.dir[1] * t + e.out[1] * (depth - 0.4);
+            orn.cyl(x, 0, z, 0.34, h, 10);
+            City.addCircleCollider(network, x, z, 0.4, -1, h, 'pole');
+          }
+          const cx = e.mx + e.out[0] * (depth / 2), cz = e.mz + e.out[1] * (depth / 2);
+          orn.box(cx, h + 0.3, cz, spanLen / 2 + 0.4, 0.3, depth / 2, e.yaw);
+          orn.box(cx + e.out[0] * (depth / 2 - 0.2), h + 1.1, cz + e.out[1] * (depth / 2 - 0.2), spanLen / 2 + 0.4, 0.5, 0.2, e.yaw);
+        }
+      }
+
+      // ---- Shop boards on the upper floors, cinema hoardings, rooftop adverts ----
+      const signOdds = SIGN_ODDS[style] || 0;
+      if (!open && (signOdds > 0 || style === 'cinema')) {
+        const sb = tileBuilder(ccx, ccz, 'signs');
+        const mirror = s > 0;
+        fronts.forEach(e => {
+          if (e.len < 4.5) return;
+          const at = (t, off) => [e.a[0] + e.dir[0] * t + e.out[0] * off, e.a[1] + e.dir[1] * t + e.out[1] * off];
+          if (style === 'cinema') {
+            const t0 = e.len * 0.15, t1 = e.len * 0.85;
+            const y0 = shopH + 0.6, y1 = Math.min(topY - 0.6, y0 + Math.min(7, (t1 - t0) * 0.5));
+            signQuad(sb, at(t0, 0.18), at(t1, 0.18), e.out, y0, y1, SIGN_SHOP_CELLS + Math.floor(R() * SIGN_AD_CELLS), mirror);
+            return;
+          }
+          const floorsWithBoards = Math.min(levels, 3);
+          for (let f = 0; f < floorsWithBoards; f++) {
+            let t = 0.5;
+            while (t < e.len - 3) {
+              const w = Math.min(e.len - 0.5 - t, 3.5 + R() * 4.5);
+              if (w < 2.8) break;
+              if (R() < signOdds) {
+                const hh = 1.0 + R() * 0.9;
+                const yb = shopH + f * floorH + floorH * 0.12 + (hasShops || f > 0 ? 0 : 2.6);
+                const yt = Math.min(yb + hh, topY - 0.35);
+                if (yt - yb > 0.7) signQuad(sb, at(t + 0.15, 0.16), at(t + w - 0.15, 0.16), e.out, yb, yt, Math.floor(R() * SIGN_SHOP_CELLS), mirror);
+              }
+              t += w;
+            }
+          }
+        });
+        if (levels >= 3 && mainEdge && mainEdge.front && mainEdge.len >= 9 && R() < 0.3) {
+          const e = mainEdge, bw = Math.min(10, e.len - 2), base = topY + 2.2, bh = 3.8;
+          const t0 = e.len / 2 - bw / 2, t1 = e.len / 2 + bw / 2;
+          const p0 = [e.a[0] + e.dir[0] * t0 - e.out[0] * 1.2, e.a[1] + e.dir[1] * t0 - e.out[1] * 1.2];
+          const p1 = [e.a[0] + e.dir[0] * t1 - e.out[0] * 1.2, e.a[1] + e.dir[1] * t1 - e.out[1] * 1.2];
+          orn.setColor(0x2b2f33);
+          [0.2, 0.8].forEach(k => {
+            const x = p0[0] + (p1[0] - p0[0]) * k - e.out[0] * 0.2, z = p0[1] + (p1[1] - p0[1]) * k - e.out[1] * 0.2;
+            orn.box(x, (topY + base + bh) / 2, z, 0.12, (base + bh - topY) / 2, 0.12, e.yaw);
+          });
+          const mx = (p0[0] + p1[0]) / 2 - e.out[0] * 0.12, mz = (p0[1] + p1[1]) / 2 - e.out[1] * 0.12;
+          orn.box(mx, base + bh / 2, mz, bw / 2 + 0.15, bh / 2 + 0.15, 0.08, e.yaw);
+          signQuad(sb, p0, p1, e.out, base, base + bh, SIGN_SHOP_CELLS + Math.floor(R() * SIGN_AD_CELLS), mirror);
+        }
+      }
+
+      let br = 0;
+      ring.forEach(p => { br = Math.max(br, Math.hypot(p[0] - ccx, p[1] - ccz)); });
+      br = o.real ? Math.min(br * 0.9, Math.sqrt(area / Math.PI) * 0.8) : br * 0.9;
+      buildingGrid.insert({ x: ccx, z: ccz, r: br, real: Boolean(o.real) }, ccx - br - 30, ccz - br - 30, ccx + br + 30, ccz + br + 30);
+      let rr = 0;
+      ring.forEach(p => { rr = Math.max(rr, Math.hypot(p[0] - ccx, p[1] - ccz)); });
+      outlineGrid.insert({ ring, box: boxOf(ring) }, ccx - rr, ccz - rr, ccx + rr, ccz + rr);
+      aprons.push({ ring, edges, mainEdge, style, fi, hasShops, open });
+      buildingCount++;
+    }
+
+    // ---- Forecourts: what lies between a building and the footpath ----
+    // Colonial offices, colleges, churches and tombs stand behind lawns with a paved path to the door
+    // and a clipped hedge; modern blocks, plazas and mosques get paving; bazaar shops a worn concrete
+    // forecourt with a raised step (thara) in front of the shutters. Each strip runs out from a
+    // street-facing wall until it meets the footpath, a canal, a park or another building.
+    const LAWN_STYLES = new Set(['brick', 'cream', 'church', 'tomb', 'pavilion']);
+    const PAVE_STYLES = new Set(['mosque', 'station', 'modern', 'plaza', 'cinema']);
+    // what stops a forecourt: 'road' (footpath or carriageway), 'water', 'bldg' (another building or a park)
+    const boxOf = poly => {
+      const b = [Infinity, Infinity, -Infinity, -Infinity, poly];
+      poly.forEach(([x, z]) => { b[0] = Math.min(b[0], x); b[1] = Math.min(b[1], z); b[2] = Math.max(b[2], x); b[3] = Math.max(b[3], z); });
+      return b;
+    };
+    let parkBoxes = [];
+    // corridorHit scans every junction in the city; a local grid of junction patches is far cheaper
+    let junctionGrid = null;
+    function apronBlocked(x, z, self) {
+      if (City.corridorHit(network, x, z, 0.05, { includeJunctions: false })) return 'road';
+      if (junctionGrid.query(x, z).some(n => Math.hypot(x - n.x, z - n.z) < n.patchR + 2.05)) return 'road';
+      if (network.canalDistance(x, z) < half + 2 || network.inTrench(x, z)) return 'water';
+      if (parkBoxes.some(b => x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3] && U.pointInPoly(x, z, b[4]))) return 'bldg';
+      return outlineGrid.query(x, z).some(o => o.ring !== self && x >= o.box[0] && x <= o.box[2] && z >= o.box[1] && z <= o.box[3] && U.pointInPoly(x, z, o.ring)) ? 'bldg' : null;
+    }
+    // how far the ground in front of a wall stays clear, and what ends it (null: open land)
+    function apronDepth(e, self, maxD) {
+      let depth = maxD, by = null;
+      const step = maxD > 20 ? 1.5 : 1;
+      for (const f of [0.04, 0.5, 0.96]) {
+        const bx = e.a[0] + e.dir[0] * e.len * f, bz = e.a[1] + e.dir[1] * e.len * f;
+        let lo = 0, hi = null, what = null;
+        for (let k = step; k <= depth; k += step) {
+          what = apronBlocked(bx + e.out[0] * k, bz + e.out[1] * k, self);
+          if (what) { hi = k; break; }
+          lo = k;
+        }
+        if (hi === null) continue;
+        for (let it = 0; it < 3; it++) {   // refine the boundary
+          const mid = (lo + hi) / 2;
+          if (apronBlocked(bx + e.out[0] * mid, bz + e.out[1] * mid, self)) hi = mid; else lo = mid;
+        }
+        if (lo < depth) { depth = lo; by = what; }
+      }
+      return { depth, by };
+    }
+    // flat strip along an edge: t0..t1 along the wall, k0..k1 out from it
+    function strip(builder, e, t0, t1, k0, k1, y, uvM) {
+      const P = (t, k) => [e.a[0] + e.dir[0] * t + e.out[0] * k, e.a[1] + e.dir[1] * t + e.out[1] * k];
+      const idx = [P(t0, k0), P(t1, k0), P(t1, k1), P(t0, k1)].map(([x, z]) => builder.v(x, y, z, x / uvM, z / uvM));
+      builder.upQuad(idx[0], idx[1], idx[2], idx[3]);
+    }
+    const Y_LAWN = -0.03, Y_CONC = 0.0, Y_PAVE = 0.02;   // 2 cm apart: no z-fighting where strips meet
+    function buildAprons() {
+      const AR = rng(777);
+      parkBoxes = parkPolys.map(boxOf);
+      junctionGrid = new City.Grid(40);
+      (network.junctionList || []).forEach(n => {
+        const r = n.patchR + 2.1;
+        junctionGrid.insert(n, n.x - r, n.z - r, n.x + r, n.z + r);
+      });
+      aprons.forEach(ap => {
+        const kind = ap.open ? 'concrete'
+          : LAWN_STYLES.has(ap.style) || ((ap.fi === 6 || ap.fi === 7) && !ap.hasShops) ? 'lawn'
+          : PAVE_STYLES.has(ap.style) || (ap.style === 'gulberg' && !ap.hasShops) ? 'pave'
+          : 'concrete';
+        if (ap.open) {   // petrol-station canopies: the whole slab area is concrete
+          const contour = ap.ring.map(([x, z]) => new THREE.Vector2(x, z));
+          const idx = ap.ring.map(([x, z]) => B.concrete.v(x, Y_CONC, z, x / 2, z / 2));
+          THREE.ShapeUtils.triangulateShape(contour, []).forEach(([a, b, c]) => B.concrete.up(idx[a], idx[b], idx[c]));
+        }
+        // Compounds (lawn and paved styles) get grounds on every side, out to the road, the next
+        // building or a fixed band; bazaar buildings only pave their street fronts
+        const reach = kind === 'lawn' ? 40 : kind === 'pave' ? 16 : 12;
+        const band = kind === 'lawn' ? 12 : kind === 'pave' ? 4 : 0;
+        ap.edges.forEach(e => {
+          if (e.len < 2.5 || (kind === 'concrete' && !e.front)) return;
+          let { depth, by } = apronDepth(e, ap.ring, reach);
+          if (!by) depth = Math.min(depth, band);
+          if (depth < 0.8) return;
+          const toRoad = by === 'road';
+          if (kind === 'lawn' && depth >= 3.5) {
+            const walk = 1.4;
+            strip(B.sidewalk, e, 0, e.len, 0, walk, Y_PAVE, 3);
+            strip(B.park, e, 0, e.len, walk, depth, Y_LAWN, 5);
+            const isMain = toRoad && e === ap.mainEdge && e.len > 8;
+            const pc = e.len / 2, pw = 1.6;
+            if (isMain) strip(B.sidewalk, e, pc - pw, pc + pw, walk, depth, Y_PAVE, 3);
+            if (toRoad && depth >= 5) {
+              // clipped hedge along the footpath side, with a gap for the path
+              const hk = depth - 0.5;
+              const runs = isMain ? [[0.3, pc - pw - 0.4], [pc + pw + 0.4, e.len - 0.3]] : [[0.3, e.len - 0.3]];
+              const hb = tileBuilder(e.mx, e.mz, 'roof');
+              hb.setColor(0x2f5a2c);
+              runs.forEach(([t0, t1]) => {
+                if (t1 - t0 < 1) return;
+                const tm = (t0 + t1) / 2, hx = (t1 - t0) / 2;
+                const cx = e.a[0] + e.dir[0] * tm + e.out[0] * hk, cz = e.a[1] + e.dir[1] * tm + e.out[1] * hk;
+                hb.box(cx, 0.38, cz, hx, 0.42, 0.32, e.yaw);
+                City.addBoxCollider(network, cx, cz, hx, 0.32, e.yaw, -1, 0.8, 'building');
+              });
+            }
+            // shade trees on deep lawns
+            if (depth >= 9) {
+              for (let t = 5 + AR() * 6; t < e.len - 4; t += 12 + AR() * 8) {
+                if (isMain && Math.abs(t - pc) < pw + 3) continue;
+                const k = depth * (0.45 + AR() * 0.25);
+                const tx = e.a[0] + e.dir[0] * t + e.out[0] * k, tz = e.a[1] + e.dir[1] * t + e.out[1] * k;
+                if (apronBlocked(tx, tz, ap.ring)) continue;
+                trees.push({ x: tx, y: Y_LAWN, z: tz, s: 1.0 + AR() * 0.6, kind: AR() < 0.35 ? 1 : 0 });
+                City.addCircleCollider(network, tx, tz, 0.4, -1, 4, 'tree');
+              }
+            }
+          } else if (kind === 'pave' || kind === 'lawn') {
+            strip(B.sidewalk, e, 0, e.len, 0, depth, Y_PAVE, 3);
+          } else {
+            strip(B.concrete, e, 0, e.len, 0, depth, Y_CONC, 2);
+            if (ap.hasShops && e.front && depth >= 1.6) {
+              // thara: a raised concrete step along the shop fronts
+              const tm = e.len / 2;
+              B.concrete.box(e.a[0] + e.dir[0] * tm + e.out[0] * 0.55, 0.13, e.a[1] + e.dir[1] * tm + e.out[1] * 0.55, e.len / 2, 0.13, 0.55, e.yaw);
+            }
+          }
+        });
+      });
+    }
+
+    // Generated infill (and the whole fictional city): an oriented box built the same way
+    function addBuilding(cx, cz, hx, hz, yaw, styleKey, floorsOverride = 0) {
+      const st = STYLES[styleKey];
       const co = Math.cos(yaw), si = Math.sin(yaw);
       const corner = (sx, sz) => [cx + co * sx * hx + si * sz * hz, cz - si * sx * hx + co * sz * hz];
-      const c = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)].map(p => roof.v(p[0], topY, p[1]));
-      roof.upQuad(c[0], c[1], c[2], c[3]);
-      // Parapet lip and rooftop water tanks (a familiar Lahore skyline detail)
-      roof.setColor(0x6e675d);
-      const lip = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
-      for (let k = 0; k < 4; k++) {
-        const a = lip[k], b = lip[(k + 1) % 4];
-        roof.beam(a[0], topY, a[1], b[0], topY, b[1], 0.25, 0.7);
+      const ring = [corner(-1, -1), corner(1, -1), corner(1, 1), corner(-1, 1)];
+      buildStructure(ring, [], {
+        style: styleKey,
+        levels: floorsOverride || Math.round(range(st.floors)),
+        facade: st.facades[Math.floor(R() * st.facades.length)],
+        shops: st.shops
+      });
+    }
+
+    // Map districts come per road (the converter tags each edge); the fictional city uses zones
+    const districtOf = (edge, p) => (map ? edge.district || 'market' : district(p.x, p.z));
+
+    function defaultLevels(style, area) {
+      switch (style) {
+        case 'brick': case 'cream': case 'church': return area > 2500 ? 3 : 2;
+        case 'plaza': case 'cinema': return 3 + Math.floor(R() * 3);
+        case 'modern': return 5 + Math.floor(R() * 4);
+        case 'old': return 2 + Math.floor(R() * 3);
+        case 'market': return area < 150 ? 2 + Math.floor(R() * 3) : 3 + Math.floor(R() * 3);
+        default: return 1;
       }
-      const tanks = 1 + Math.floor(R() * 2);
-      for (let k = 0; k < tanks; k++) {
-        roof.setColor(R() < 0.6 ? 0x1f2328 : 0x2d5fa8);
-        const tx = (R() - 0.5) * hx, tz = (R() - 0.5) * hz;
-        const px = cx + co * tx + si * tz, pz = cz - si * tx + co * tz;
-        roof.cyl(px, topY, pz, 0.65, 1.2, 8);
+    }
+
+    // Real building footprints first (OpenStreetMap outlines), then fill the remaining frontage
+    const realGrid = new City.Grid(40);
+    const landmarkZones = [];   // keep invented filler away from landmarks so their real setting stays open
+    const nearLandmark = (x, z) => landmarkZones.some(l => Math.hypot(l.x - x, l.z - z) < l.r);
+    // Does a filler box (with padding) touch a real outline? Checks both ways, so long thin and
+    // concave outlines block only where they really are
+    function overlapsReal(cx, cz, hx, hz, yaw, pad) {
+      const co = Math.cos(yaw), si = Math.sin(yaw);
+      const pts = [];
+      for (const sx of [-1, -0.5, 0, 0.5, 1]) for (const sz of [-1, 0, 1]) {
+        pts.push([cx + co * sx * (hx + pad) + si * sz * (hz + pad), cz - si * sx * (hx + pad) + co * sz * (hz + pad)]);
       }
-      if (styleKey === 'gulberg' && R() < 0.35) {
-        roof.setColor(0x252a31);
-        roof.box(cx, topY + 2.2, cz, Math.min(hx, 5), 1.4, 0.15, yaw);
+      for (const o of realGrid.query(cx, cz)) {
+        if (Math.hypot(o.x - cx, o.z - cz) > o.r + Math.hypot(hx, hz) + pad) continue;
+        if (pts.some(p => U.pointInPoly(p[0], p[1], o.ring))) return true;
+        if (o.ring.some(p => {
+          const dx = p[0] - cx, dz = p[1] - cz;
+          return Math.abs(co * dx - si * dz) < hx + pad && Math.abs(si * dx + co * dz) < hz + pad;
+        })) return true;
       }
-      City.addBoxCollider(network, cx, cz, hx, hz, yaw, -1, topY, 'building');
-      buildingGrid.insert({ x: cx, z: cz, r: Math.hypot(hx, hz) * 0.9 }, cx - 40, cz - 40, cx + 40, cz + 40);
-      buildingCount++;
+      return false;
+    }
+    if (map && map.footprints) {
+      const toRing = flat => {
+        const r = [];
+        for (let i = 0; i + 1 < flat.length; i += 2) r.push([flat[i], flat[i + 1]]);
+        return r;
+      };
+      map.footprints.forEach(fp => {
+        const outer = toRing(fp.p);
+        if (outer.length < 3) return;
+        // shrink outlines that the (wider) game roads now overlap
+        let ring = null;
+        for (const d of [0, 0.8, 1.6, 2.6, 3.8]) {
+          const r = d ? insetRing(outer, d) : outer;
+          if (r && ringFree(r)) { ring = r; break; }
+        }
+        if (!ring) { footprintsSkipped++; return; }
+        const holes = (fp.h || []).map(toRing).filter(h => h.length >= 3 && h.every(p => U.pointInPoly(p[0], p[1], ring)));
+        const area = Math.abs(ringArea(ring)) - holes.reduce((a, h) => a + Math.abs(ringArea(h)), 0);
+        let style = fp.s;
+        if (!style) {
+          const [cx, cz] = ringCentroid(ring);
+          const hit = City.projectToNetwork(network, cx, cz, 0, 120);
+          const dk = hit ? districtOf(hit.edge, hit) : 'market';
+          // big unnamed compounds in old Lahore are offices, colleges and courts, not shops
+          style = area > 1500 || (dk === 'colonial' && area > 700) ? (R() < 0.6 ? 'brick' : 'cream') : dk === 'colonial' ? 'market' : dk;
+        }
+        buildStructure(ring, holes, { style, levels: fp.l || defaultLevels(style, area), feats: fp.f, color: fp.c, real: true });
+        const [rx, rz] = ringCentroid(ring);
+        if (fp.f || (fp.n && /^(cream|church|mosque|tomb|pavilion)$/.test(style))) landmarkZones.push({ x: rx, z: rz, r: Math.sqrt(area / Math.PI) + 35 });
+        let rr = 0;
+        ring.forEach(p => { rr = Math.max(rr, Math.hypot(p[0] - rx, p[1] - rz)); });
+        realGrid.insert({ x: rx, z: rz, r: rr, ring }, rx - rr - 40, rz - rr - 40, rx + rr + 40, rz + rr + 40);
+      });
+      // Point landmarks: the Islamic Summit Minar (Charing Cross) is a node, not a building outline
+      (map.pois || []).forEach(poi => {
+        if (!/summit minar/i.test(poi.name) || !poi.real) return;
+        const [mx, mz] = poi.real;
+        if (![[0, 0], [7, 0], [-7, 0], [0, 7], [0, -7]].every(([dx, dz]) => pointFree(mx + dx, mz + dz))) return;
+        const b = tileBuilder(mx, mz, 'roof');
+        b.setColor(0xcfcac0);
+        b.cyl(mx, 0, mz, 7, 0.6, 24);
+        b.cyl(mx, 0.6, mz, 5, 0.8, 24);
+        b.setColor(0xf4f2ec);
+        b.frustum(mx, 1.4, mz, 2.7, 1.55, 40, 16);
+        b.setColor(0xe2ddd2);
+        b.frustum(mx, 41.4, mz, 1.55, 2.1, 3.2, 16);
+        b.frustum(mx, 44.6, mz, 2.1, 0.5, 3.4, 16);
+        b.setColor(0xc9a227);
+        b.cone(mx, 48, mz, 0.3, 2.2, 8);
+        City.addCircleCollider(network, mx, mz, 3.0, -1, 50, 'pole');
+        buildingGrid.insert({ x: mx, z: mz, r: 8 }, mx - 40, mz - 40, mx + 40, mz + 40);
+        landmarkZones.push({ x: mx, z: mz, r: 50 });
+      });
+    } else if (map && map.buildings) {
+      map.buildings.forEach(([cx, cz, hx, hz, yaw, levels]) => {
+        let k = 1;
+        while (k > 0.55 && !footprintOk(cx, cz, hx * k, hz * k, yaw, true)) k -= 0.15;
+        if (k <= 0.55) return;
+        const hit = City.projectToNetwork(network, cx, cz, 0, 120);
+        const style = hit ? districtOf(hit.edge, hit) : 'market';
+        addBuilding(cx, cz, hx * k, hz * k, yaw, style, Math.min(14, levels));
+      });
     }
 
     network.edges.forEach(edge => {
@@ -892,7 +1741,8 @@
         let s = sA + R() * 4;
         while (s < sB) {
           const p = U.interpSample(edge, s);
-          const st = STYLES[district(p.x, p.z)];
+          const dk = districtOf(edge, p);
+          const st = STYLES[dk];
           const w = range(st.width), d = range(st.depth);
           if (Math.abs(p.y) > 0.3 || p.void) {
             s += 6;
@@ -901,14 +1751,29 @@
           const base = (side < 0 ? p.wl : p.wr) + edge.sw + st.setback + d / 2;
           const cx = p.x + p.rx * side * base, cz = p.z + p.rz * side * base;
           const yaw = Math.atan2(-p.tz, p.tx);
+          // Real maps: no invented buildings on the colonial avenues (their gaps are lawns and
+          // compounds) or next to mapped buildings; elsewhere keep the filler low-rise
+          if (map && dk === 'colonial') {
+            // the avenues' gaps are lawns: a big shade tree instead of an invented building
+            const tx = p.x + p.rx * side * ((side < 0 ? p.wl : p.wr) + edge.sw + 7), tz = p.z + p.rz * side * ((side < 0 ? p.wl : p.wr) + edge.sw + 7);
+            if (R() < 0.7 && pointFree(tx, tz) && !overlapsReal(tx, tz, 2, 2, 0, 1) && !buildingGrid.query(tx, tz).some(o => Math.hypot(o.x - tx, o.z - tz) < o.r + 3)) {
+              trees.push({ x: tx, y: -0.05, z: tz, s: 1.1 + R() * 0.7, kind: R() < 0.6 ? 0 : 1 });
+            }
+            s += 11 + R() * 6;
+            continue;
+          }
+          if (map && (overlapsReal(cx, cz, w / 2, d / 2, yaw, 2) || nearLandmark(cx, cz))) {
+            s += 4;
+            continue;
+          }
           if (footprintOk(cx, cz, w / 2, d / 2, yaw)) {
-            addBuilding(cx, cz, w / 2, d / 2, yaw, district(p.x, p.z));
+            addBuilding(cx, cz, w / 2, d / 2, yaw, dk, map ? 2 + Math.floor(R() * 3) : 0);
             // Back-row building for depth in denser districts
             if (st.gap < 2 && R() < 0.55) {
               const d2 = range(st.depth);
               const base2 = base + d / 2 + 1.5 + d2 / 2;
               const bx = p.x + p.rx * side * base2, bz = p.z + p.rz * side * base2;
-              if (footprintOk(bx, bz, w / 2, d2 / 2, yaw)) addBuilding(bx, bz, w / 2, d2 / 2, yaw, district(p.x, p.z));
+              if ((!map || !overlapsReal(bx, bz, w / 2, d2 / 2, yaw, 2)) && footprintOk(bx, bz, w / 2, d2 / 2, yaw)) addBuilding(bx, bz, w / 2, d2 / 2, yaw, dk, map ? 2 + Math.floor(R() * 3) : 0);
             }
             s += w + st.gap;
           } else {
@@ -917,6 +1782,10 @@
         }
       });
     });
+
+    const apronT0 = performance.now();
+    buildAprons();
+    const apronMs = Math.round(performance.now() - apronT0);
 
     // Electricity poles with overhead wires along old-city and market streets (outer edge of the
     // right-hand footpath; street lamps stand on the left kerb of undivided roads)
@@ -928,7 +1797,7 @@
       let run = [];
       for (let s = sA + 3; s < sB; s += 30) {
         const p = U.interpSample(edge, s);
-        const d = district(p.x, p.z);
+        const d = districtOf(edge, p);
         const ok = p.walk && !p.elevated && !p.sunken && !p.void && (d === 'old' || d === 'market');
         if (!ok) {
           if (run.length > 1) wireRuns.push(run);
@@ -951,6 +1820,7 @@
       if (network.canalDistance(x, z) < half + 3) continue;
       if (buildingGrid.query(x, z).some(o => Math.hypot(o.x - x, o.z - z) < o.r + 2)) continue;
       if (reserved.some(r => Math.hypot(x - r.x, z - r.z) < r.r * 0.6)) continue;
+      if (map && (buildingGrid.query(x, z).some(o => !o.real && Math.hypot(o.x - x, o.z - z) < o.r) || overlapsReal(x, z, 1.5, 1.5, 0, 0.5))) continue;
       trees.push({ x, y: -0.05, z, s: 0.9 + R() * 0.8, kind: k % 3 === 0 ? 1 : 0 });
     }
 
@@ -1026,7 +1896,11 @@
     add(B.signBack, mat.signBack, { cast: true });
     add(B.water, mat.water);
     signBuilders.forEach(entry => add(entry.builder, entry.material));
-    const facadeMats = T.facades.map(tex => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.82 }));
+    const facadeMats = T.facades.map(tex => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.82, vertexColors: true }));
+    // Shop boards and adverts: one atlas, glowing a little at night (see city-materials setWeather)
+    const signAtlas = canvasTex(1024, 1024, drawSignAtlas, false);
+    signAtlas.anisotropy = 8;
+    const signMat = new THREE.MeshStandardMaterial({ map: signAtlas, roughness: 0.55, emissive: 0xffffff, emissiveMap: signAtlas, emissiveIntensity: 0 });
     const shopMat = new THREE.MeshStandardMaterial({ map: T.shops, roughness: 0.8 });
     const shopMat2 = new THREE.MeshStandardMaterial({ map: T.shops2, roughness: 0.8 });
     tileBuilders.forEach(({ kind, builder }) => {
@@ -1034,7 +1908,8 @@
       if (kind === 'shop') material = shopMat;
       else if (kind === 'shop2') material = shopMat2;
       else if (kind.startsWith('facade')) material = facadeMats[Number(kind.slice(6))];
-      add(builder, material, { cast: true });
+      else if (kind === 'signs') material = signMat;
+      add(builder, material, { cast: kind !== 'signs' });
     });
 
     // Instanced props are split into spatial tiles: one city-wide InstancedMesh can never be
@@ -1298,11 +2173,14 @@
       signals,
       chaiZones,
       buildingCount,
+      map: map || null,
       setVisible(v) {
         group.visible = v;
       },
       updateLod,
-      materials: { mat, facadeMats, shopMat, shopMat2, textures: T },
+      materials: { mat, facadeMats, shopMat, shopMat2, signMat, glowMats: [signMat], textures: T },
+      footprintsSkipped,
+      apronMs,
       surfaceAt(x, z, y) {
         return City.surfaceAt(network, x, z, y);
       },

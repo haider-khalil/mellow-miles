@@ -13,14 +13,16 @@
   // ---------------------------------------------------------------------------
   // Road classes (cross sections)
   // ---------------------------------------------------------------------------
+  // Lanes are a little wider than real Lahore lanes so turns, U-turns and junctions are easy to
+  // drive with a keyboard without clipping the kerb.
   const ROAD_TYPES = {
-    ring: { lanes: 2, laneW: 3.6, median: 3.2, sidewalk: 2.4, speed: 21, cls: 4 },
-    arterial: { lanes: 2, laneW: 3.5, median: 2.6, sidewalk: 3.2, speed: 16, cls: 3 },
-    avenue: { lanes: 1, laneW: 3.7, median: 0, sidewalk: 2.8, speed: 13, cls: 2 },
-    slip: { lanes: 1, laneW: 4.0, median: 0, sidewalk: 1.2, speed: 11, cls: 2 },
-    street: { lanes: 1, laneW: 3.2, median: 0, sidewalk: 2.2, speed: 9, cls: 1 },
-    oneway: { lanes: 2, laneW: 3.2, median: 0, sidewalk: 2.2, speed: 10, cls: 1, oneWay: true },
-    service: { lanes: 1, laneW: 3.0, median: 0, sidewalk: 1.8, speed: 8, cls: 0 }
+    ring: { lanes: 2, laneW: 3.8, median: 3.2, sidewalk: 2.4, speed: 21, cls: 4 },
+    arterial: { lanes: 2, laneW: 3.9, median: 2.6, sidewalk: 3.2, speed: 16, cls: 3 },
+    avenue: { lanes: 1, laneW: 4.4, median: 0, sidewalk: 2.8, speed: 13, cls: 2 },
+    slip: { lanes: 1, laneW: 4.6, median: 0, sidewalk: 1.2, speed: 11, cls: 2 },
+    street: { lanes: 1, laneW: 4.0, median: 0, sidewalk: 2.2, speed: 9, cls: 1 },
+    oneway: { lanes: 2, laneW: 3.8, median: 0, sidewalk: 2.2, speed: 10, cls: 1, oneWay: true },
+    service: { lanes: 1, laneW: 3.6, median: 0, sidewalk: 1.8, speed: 8, cls: 0 }
   };
 
   function halfWidth(cfg) {
@@ -290,13 +292,19 @@
   // ---------------------------------------------------------------------------
   // Network construction
   // ---------------------------------------------------------------------------
-  function buildNetwork() {
+  // map (optional): a city map ({nodes, edges, canal, pois}, e.g. assets/maps/mall-road.json built
+  // from OpenStreetMap by tools/osm/osm-to-map.mjs). Without one, the fictional city above is built.
+  function buildNetwork(map) {
+    const nodeDefs = map ? map.nodes : NODES;
+    const edgeDefs = map ? map.edges : EDGE_DEFS;
+    const canalPoints = map ? map.canal || [] : CANAL_POINTS;
+    const poiDefs = map ? map.pois || [] : POIS;
     const nodes = new Map();
-    Object.entries(NODES).forEach(([id, def]) => {
+    Object.entries(nodeDefs).forEach(([id, def]) => {
       nodes.set(id, Object.assign({ id, x: def[0], z: def[1], y: 0, type: def[2], arms: [], name: '' }, def[3] || {}));
     });
 
-    const canal = sampleCurve(CANAL_POINTS, 6);
+    const canal = canalPoints.length > 1 ? sampleCurve(canalPoints, 6) : { samples: [], length: 0 };
     canal.half = CANAL_HALF;
     const canalGrid = new Grid(40);
     canal.samples.forEach((p, i) => {
@@ -305,6 +313,7 @@
       canalGrid.insert({ a, b: p }, Math.min(a.x, p.x) - 30, Math.min(a.z, p.z) - 30, Math.max(a.x, p.x) + 30, Math.max(a.z, p.z) + 30);
     });
     function canalDistance(x, z) {
+      if (!canal.samples.length) return Infinity;
       let best = Infinity;
       for (const seg of canalGrid.query(x, z)) {
         const d = distToSeg(x, z, seg.a.x, seg.a.z, seg.b.x, seg.b.z);
@@ -313,7 +322,7 @@
       return best;
     }
 
-    const edges = EDGE_DEFS.map((def, index) => {
+    const edges = edgeDefs.map((def, index) => {
       const [id, fromId, toId, type, name, via = [], opts = {}] = def;
       const cfg = ROAD_TYPES[type];
       const from = nodes.get(fromId);
@@ -329,6 +338,7 @@
         samples, length,
         elevations: [],
         trimA: 0, trimB: 0,
+        district: opts.district || null,
         lanes: { 1: [], '-1': [] }
       };
       (opts.elevations || []).forEach(e => {
@@ -441,6 +451,7 @@
       canalDistance,
       inTrench,
       pois: [],
+      map: map || null,
       colliders: new Grid(24),
       roadGrid: new Grid(24),
       rapierColliders: [],
@@ -461,9 +472,9 @@
     });
 
     // Points of interest snapped onto the network
-    POIS.forEach(poi => {
+    poiDefs.forEach(poi => {
       const hit = projectToNetwork(network, poi.at[0], poi.at[1], 0, 40);
-      if (hit) network.pois.push({ name: poi.name, edge: hit.edge, s: hit.s, x: hit.x, z: hit.z, y: hit.y });
+      if (hit) network.pois.push({ name: poi.name, edge: hit.edge, s: hit.s, x: hit.x, z: hit.z, y: hit.y, real: poi.real || null });
     });
     return network;
   }
@@ -784,6 +795,7 @@
   }
 
   // Is (x,z) inside any road corridor (asphalt + footpath + margin)?
+  const JUNCTION_GRID_PAD = 20;
   function corridorHit(network, x, z, margin = 0, opts = {}) {
     const list = network.roadGrid.query(x, z);
     for (let k = 0; k < list.length; k++) {
@@ -801,7 +813,18 @@
       if (d <= Math.max(a.wl, a.wr) + edge.sw + margin) return edge;
     }
     if (opts.includeJunctions !== false) {
-      for (const node of network.junctionList || EMPTY) {
+      // junction patches through a lazily built grid (scanning every junction made city generation slow)
+      const list = network.junctionList || EMPTY;
+      let cand = list;
+      if (margin <= JUNCTION_GRID_PAD) {
+        if (network.__junctionGrid?.n !== list.length) {
+          const g = new Grid(40);
+          list.forEach(n => { const r = n.patchR + 2 + JUNCTION_GRID_PAD; g.insert(n, n.x - r, n.z - r, n.x + r, n.z + r); });
+          network.__junctionGrid = { g, n: list.length };
+        }
+        cand = network.__junctionGrid.g.query(x, z);
+      }
+      for (const node of cand) {
         if (Math.hypot(x - node.x, z - node.z) < node.patchR + margin + 2) return node;
       }
     }

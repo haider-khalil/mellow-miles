@@ -482,6 +482,32 @@
         defaultWeather: 'golden',
         landmarks: []
       },
+      // Real streets: OpenStreetMap data (ODbL) converted by tools/osm/osm-to-map.mjs
+      lahore_mallroad: {
+        country: 'Pakistan',
+        city: 'Lahore',
+        lat: 31.563,
+        lon: 74.318,
+        name: 'Lahore: Real Mall Road',
+        lahoreType: 'city',
+        cityMap: 'mall-road',
+        roadWidth: 14,
+        shoulderWidth: 18,
+        roadColor: 0x3a3d44,
+        shoulderColor: 0x6b7280,
+        lineColor: 0xf8fafc,
+        edgeLineColor: 0xfacc15,
+        groundColor: 0x8d7b62,
+        groundAltColor: 0x857359,
+        mountainColor: 0x6b5a45,
+        snowCapColor: 0xe7e5e4,
+        treeTrunk: 0x5a3d25,
+        treeFoliage: [0x3f7d2c, 0x2f6b3a, 0x4d7c0f],
+        treeType: 'banyan',
+        waterEnabled: false,
+        defaultWeather: 'golden',
+        landmarks: []
+      },
       lahore_androon: {
         country: 'Pakistan',
         city: 'Lahore',
@@ -853,7 +879,7 @@
       coupe: {
         name: 'Sport Coupe',
         maxSpeed: 46, // ~165 km/h
-        reverseMax: 15,
+        reverseMax: 8,
         accel: 24,
         turnSpeed: 2.15,
         grip: 7.4,
@@ -868,7 +894,7 @@
       hypercar: {
         name: 'V12 Hypercar',
         maxSpeed: 61, // ~220 km/h
-        reverseMax: 18,
+        reverseMax: 8,
         accel: 34,
         turnSpeed: 2.35,
         grip: 8.8,
@@ -883,7 +909,7 @@
       bugatti_chiron: {
         name: '2016 Bugatti Chiron',
         maxSpeed: 69, // ~248 km/h
-        reverseMax: 18,
+        reverseMax: 8,
         accel: 36,
         turnSpeed: 2.32,
         grip: 9.0,
@@ -898,7 +924,7 @@
       ev_supercar: {
         name: 'EV Supercar',
         maxSpeed: 58, // ~208 km/h
-        reverseMax: 20,
+        reverseMax: 8,
         accel: 38,
         turnSpeed: 2.4,
         grip: 9.2,
@@ -913,7 +939,7 @@
       rickshaw: {
         name: 'Lahore Rickshaw',
         maxSpeed: 27, // ~97 km/h
-        reverseMax: 11,
+        reverseMax: 8,
         accel: 19,
         turnSpeed: 2.75,
         grip: 6.8,
@@ -943,7 +969,7 @@
       truck: {
         name: 'Jingle Truck',
         maxSpeed: 34, // ~122 km/h
-        reverseMax: 12,
+        reverseMax: 8,
         accel: 15,
         turnSpeed: 1.65,
         grip: 5.8,
@@ -958,7 +984,7 @@
       suv: {
         name: 'Off-Road SUV',
         maxSpeed: 42, // ~151 km/h
-        reverseMax: 15,
+        reverseMax: 8,
         accel: 22,
         turnSpeed: 2.0,
         grip: 7.2,
@@ -1003,6 +1029,8 @@
       renderer, scene, camera, THREE,
       get state() { return state; },
       get cityNav() { return cityNav; },
+      get cityTraffic() { return cityTraffic; },
+      get realWorld() { return realWorld; },
       get cityMissions() { return cityMissions; },
       get cityWorld() { return cityWorld; },
       get cityPhysics() { return cityPhysics; },
@@ -1249,8 +1277,8 @@
     };
 
     // Real-world longitudinal performance (m/s²) used by "Realistic driving":
-    // acc = full-throttle launch, brake = emergency stop (Space), roughly 1 g on dry asphalt,
-    // lat = cornering grip limit. The S key bites in ~0.12 s and firms from ~0.5 g to ~0.85 g while held.
+    // acc = full-throttle launch, brake = tyre braking limit (about 1 g on dry asphalt; the game
+    // brakes at 1.25x with S and 1.5x with Space so stops feel crisp), lat = cornering grip limit.
     const REALISTIC_LONG = {
       coupe: { acc: 6.0, brake: 9.8, lat: 9.3 },          // 0–100 km/h ≈ 5.5 s
       hypercar: { acc: 12.5, brake: 11.0, lat: 11.0 },     // 0–100 ≈ 2.6 s
@@ -2864,6 +2892,7 @@
     // 7B. CITY ROAD NETWORK MODE (js/road-network.js, road-generator.js, ...)
     // =========================================================================
     let cityWorld = null;
+    let realWorld = null;   // real-street layer: place boards, location banner, GPS, street map
     let cityTraffic = null;
     let cityNav = null;
     let cityMissions = null;
@@ -2883,8 +2912,41 @@
       return cityActive && cityWorld !== null;
     }
 
+    // Real-street maps (assets/maps/<key>.json) load in the background; the city is built once
+    // its map has arrived. One city lives per page: switching to another map reloads the page.
+    const cityMaps = {};
+    const cityMapLoading = {};
+    let cityWorldMapKey = null;
+    function wantedCityMap() {
+      return BIOMES[currentBiomeKey].cityMap || null;
+    }
+    const cityMapFailed = {};
+    function loadCityMap(key) {
+      if (cityMaps[key] || cityMapLoading[key]) return;
+      cityMapLoading[key] = fetch(`assets/maps/${key}.json`)
+        .then(r => {
+          if (!r.ok) throw new Error(`HTTP ${r.status}`);
+          return r.json();
+        })
+        .then(map => {
+          cityMaps[key] = map;
+          if (wantedCityMap() === key && !cityWorld) applyBiome(currentBiomeKey);
+        })
+        .catch(err => {
+          console.error(`[Mellow Miles city] Map ${key} failed to load`, err);
+          cityMapFailed[key] = true;
+          showEventToast('The real-streets map failed to load; see console.', 'bg-rose-500');
+        });
+    }
+
     function ensureCityWorld() {
-      if (cityWorld || cityBuildFailed) return cityWorld;
+      const mapKey = wantedCityMap();
+      if (cityWorld) return cityWorldMapKey === mapKey ? cityWorld : null;
+      if (cityBuildFailed) return null;
+      if (mapKey && !cityMaps[mapKey]) {
+        loadCityMap(mapKey);
+        return null;
+      }
       if (!window.MellowCity || typeof MellowCity.createWorld !== 'function') {
         cityBuildFailed = true;
         console.error('[Mellow Miles city] City network modules are not loaded.');
@@ -2902,7 +2964,8 @@
           createChauburjiMonument,
           createWalledCityGate,
           createChaiDhabaStop
-        });
+        }, mapKey ? cityMaps[mapKey] : undefined);
+        cityWorldMapKey = mapKey;
         cityPhysicsReady = false;
         const physicsWorld = cityWorld;
         import('./city-physics.js').then(({ createCityPhysics }) =>
@@ -2942,6 +3005,9 @@
           onToast: msg => showEventToast(msg, 'bg-sky-400'),
           requestPicker: () => openCityPicker()
         });
+        if (cityWorld.map && MellowCity.createRealWorld) {
+          realWorld = MellowCity.createRealWorld(cityWorld, { THREE, scene });
+        }
         cityMissions = MellowCity.createMissions(cityWorld, {
           THREE,
           scene,
@@ -2989,6 +3055,7 @@
       cityActive = active;
       if (cityWorld) cityWorld.setVisible(active);
       if (cityNav) cityNav.setEnabled(active);
+      if (realWorld) realWorld.setEnabled(active);
       if (cityTraffic && !active) cityTraffic.hideClones();
       if (cityMissions) {
         if (!active) {
@@ -3008,7 +3075,8 @@
 
     function placeCarAtCitySpawn() {
       if (!cityWorld) return;
-      const pose = cityWorld.resetPose(-4, 330, 0, 0);
+      const sp = cityWorld.map && cityWorld.map.spawn;
+      const pose = sp ? cityWorld.resetPose(sp.x, sp.z, 0, sp.yaw) : cityWorld.resetPose(-4, 330, 0, 0);
       if (!pose) return;
       state.x = pose.x;
       state.z = pose.z;
@@ -3660,16 +3728,18 @@
       const engineAccel = realLong
         ? realLong.acc * (1 - state.vehicleDamage * 0.52) * (state.isNitroActive ? 1.35 : 1.0)
         : veh.accel * massHandlingFactor * (1 - state.vehicleDamage * 0.52) * (state.isNitroActive ? 1.55 : 1.0);
-      // Realistic brake pedal: pressure builds over ~0.12 s (fast bite), then the S key firms up
-      // from about 0.5 g to about 0.85 g of the car's grip while held; Space is a full ABS stop.
+      // Brake pedal (S / Down): bites in ~0.05 s, a light tap slows gently (comfortable for
+      // passengers), and holding it reaches full braking within 0.35 s. Space is the emergency
+      // stop. Tuned above real ABS figures so the car stops where the player expects
+      // (100 km/h -> 0 in about 30 m with S, about 21 m with Space).
       const pedalDown = (keys.backward && forwardSpeed0 > 0.8) || keys.brake;
       state.brakeHold = pedalDown ? (state.brakeHold || 0) + dt : 0;
-      const brakeBite = Math.min(1, state.brakeHold / 0.12);
-      const brakeFirm = THREE.MathUtils.lerp(0.5, 0.85, Math.min(1, Math.max(0, state.brakeHold - 0.12) / 0.6));
+      const brakeBite = Math.min(1, state.brakeHold / 0.05);
+      const brakeFirm = THREE.MathUtils.lerp(0.45, 1.0, Math.min(1, state.brakeHold / 0.35));
       const brakeDecel = realLong
-        ? realLong.brake * brakeFirm * brakeBite * (1 - state.vehicleDamage * 0.28)
+        ? realLong.brake * 1.25 * brakeFirm * brakeBite * (1 - state.vehicleDamage * 0.28)
         : 34.0 * massHandlingFactor * (1 - state.vehicleDamage * 0.28);
-      const emergencyBrake = realLong ? realLong.brake * brakeBite * (1 - state.vehicleDamage * 0.28) : brakeDecel * 1.15;
+      const emergencyBrake = realLong ? realLong.brake * 1.5 * brakeBite * (1 - state.vehicleDamage * 0.28) : brakeDecel * 1.15;
       const rollingDrag = 0.16;
       const offRoadDrag = settings.freeDrive ? 0.02 : veh.offRoadDrag;
 
@@ -3752,8 +3822,9 @@
       if (realLong) {
         // Rolling resistance + aerodynamic drag + engine braking (stronger regen on the EV)
         const off = (state.isOffRoad ? offRoadDrag : 0) + (wantsDrift ? 0.28 : 0);
+        // Lifting off the throttle slows the car noticeably (engine braking; stronger regen on the EV)
         const coast = 0.15 + 0.00038 * forwardSpeed * forwardSpeed
-          + (effectiveThrottle === 0 ? (currentVehicleKey === 'ev_supercar' ? 0.9 : 0.45) : 0);
+          + (effectiveThrottle === 0 ? (currentVehicleKey === 'ev_supercar' ? 2.2 : 1.5) : 0);
         const before = forwardSpeed;
         forwardSpeed += (longAccel - Math.sign(forwardSpeed) * coast - forwardSpeed * off) * dt;
         // Resistance alone never reverses the car
@@ -3764,21 +3835,26 @@
       }
       forwardSpeed = THREE.MathUtils.clamp(forwardSpeed, -reverseMax, maxSpeed);
 
-      // Speed-sensitive steering & yaw inertia
+      // Speed-sensitive steering & yaw inertia. Bicycle model: yaw rate = v·tan(δ)/wheelbase, so
+      // at walking pace the car turns on a ~4.5 m radius (tight U-turns and junction turns),
+      // and at speed the tyre grip limit takes over.
       const speedNorm = Math.min(Math.abs(forwardSpeed) / 28, 1.0);
-      const maxSteerAngle = THREE.MathUtils.lerp(0.46, 0.22, speedNorm);
+      const maxSteerAngle = THREE.MathUtils.lerp(0.58, 0.14, speedNorm);
       const targetSteerAngle = steerInput * maxSteerAngle;
-      state.steerAngle = THREE.MathUtils.lerp(state.steerAngle, targetSteerAngle, Math.min(1, dt * 8.5));
+      state.steerAngle = THREE.MathUtils.lerp(state.steerAngle, targetSteerAngle, Math.min(1, dt * 10));
 
       const dirSign = forwardSpeed >= -0.1 ? 1 : -1;
-      let targetYawRate = state.steerAngle * veh.turnSpeed * Math.min(Math.abs(forwardSpeed) / 8.5, 1.15) * dirSign * (wantsDrift ? 1.32 : 1.0);
-      if (realLong && !wantsDrift && Math.abs(forwardSpeed) > 2) {
+      const handling = veh.turnSpeed / 2.35;   // per-vehicle agility (trucks and rickshaws turn wider)
+      const WHEELBASE = 2.7;
+      let targetYawRate = Math.abs(forwardSpeed) * Math.tan(state.steerAngle) / WHEELBASE * handling * dirSign * (wantsDrift ? 1.32 : 1.0);
+      if (!wantsDrift && Math.abs(forwardSpeed) > 2) {
         // Tyre grip limit: lateral acceleration v·ω cannot exceed the grip (understeer beyond it)
-        const gripLimit = realLong.lat * (currentWeatherKey === 'rain' ? 0.72 : 1) * (state.isOffRoad ? 0.6 : 1);
+        const lat = realLong ? realLong.lat : 12;
+        const gripLimit = lat * (currentWeatherKey === 'rain' ? 0.72 : 1) * (state.isOffRoad ? 0.6 : 1);
         const maxYaw = gripLimit / Math.abs(forwardSpeed);
         targetYawRate = THREE.MathUtils.clamp(targetYawRate, -maxYaw, maxYaw);
       }
-      state.yawRate = THREE.MathUtils.lerp(state.yawRate, targetYawRate, Math.min(1, dt * (wantsDrift ? 5.5 : 8.5)));
+      state.yawRate = THREE.MathUtils.lerp(state.yawRate, targetYawRate, Math.min(1, dt * (wantsDrift ? 5.5 : 10)));
       state.yaw += state.yawRate * dt;
       // Lateral tire grip (natural drift slip — extra slick during Monsoon rain)
       const rainGripMult = currentWeatherKey === 'rain' ? 0.72 : 1.0;
@@ -4346,12 +4422,26 @@
       const grid = new THREE.GridHelper(140, 28, 0x1e293b, 0x0f172a);
       map3dScene.add(grid);
 
+      const useStreetMap = Boolean(isCityMode() && realWorld);
+      map3dCanvas.classList.toggle('hidden', useStreetMap);
+      map2dCanvas.classList.toggle('hidden', !useStreetMap);
+      map2dControls.classList.toggle('hidden', !useStreetMap);
+      map2dGoogle.classList.toggle('hidden', !useStreetMap);
+      document.getElementById('map3d-hint').textContent = useStreetMap
+        ? 'Real street map · drag to move · scroll or +/− to zoom'
+        : '3D Elevation & Landmark View • Drag to rotate';
+      if (useStreetMap) {
+        map2dView.cx = state.x;
+        map2dView.cz = state.z;
+        map2dGoogle.href = realWorld.googleMapsUrl(state.x, state.z);
+      }
+
       if (isCityMode() && cityNav) {
         cityNav.buildOverview(map3dScene, state);
         const places = document.getElementById('map3d-places');
         places.innerHTML = '';
         document.getElementById('map3d-title').querySelector('span:last-child').textContent =
-          'City Navigator: Lahore Road Network';
+          realWorld ? `Real street map: ${realWorld.mapName}` : 'City Navigator: Lahore Road Network';
         cityWorld.network.pois.forEach(poi => {
           const btn = document.createElement('button');
           const d = Math.hypot(poi.x - state.x, poi.z - state.z);
@@ -4431,7 +4521,54 @@
       }
     }
 
+    // Real-street routes show a top-down street map (js/real-world-view.js) instead of the 3D overview
+    const map2dCanvas = document.getElementById('map2d-canvas');
+    const map2dControls = document.getElementById('map2d-controls');
+    const map2dGoogle = document.getElementById('map2d-google');
+    const map2dView = { cx: 0, cz: 0, scale: 0.55, route: null, destination: null };
+    let map2dDrag = null;
+    function zoomMap2d(f) {
+      map2dView.scale = THREE.MathUtils.clamp(map2dView.scale * f, 0.15, 3);
+    }
+    map2dCanvas.addEventListener('pointerdown', e => {
+      map2dDrag = { x: e.clientX, y: e.clientY };
+      map2dCanvas.setPointerCapture(e.pointerId);
+    });
+    map2dCanvas.addEventListener('pointermove', e => {
+      if (!map2dDrag) return;
+      const k = 1 / map2dView.scale;
+      map2dView.cx -= (e.clientX - map2dDrag.x) * k;
+      map2dView.cz -= (e.clientY - map2dDrag.y) * k;
+      map2dDrag = { x: e.clientX, y: e.clientY };
+      if (realWorld) map2dGoogle.href = realWorld.googleMapsUrl(map2dView.cx, map2dView.cz);
+    });
+    map2dCanvas.addEventListener('pointerup', () => { map2dDrag = null; });
+    map2dCanvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      zoomMap2d(e.deltaY < 0 ? 1.15 : 1 / 1.15);
+    }, { passive: false });
+    document.getElementById('map2d-zoom-in').addEventListener('click', () => zoomMap2d(1.3));
+    document.getElementById('map2d-zoom-out').addEventListener('click', () => zoomMap2d(1 / 1.3));
+    document.getElementById('map2d-center').addEventListener('click', () => {
+      map2dView.cx = state.x;
+      map2dView.cz = state.z;
+      if (realWorld) map2dGoogle.href = realWorld.googleMapsUrl(state.x, state.z);
+    });
+    function renderStreetMapFrame() {
+      const rect = map2dCanvas.getBoundingClientRect();
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      const w = Math.round(rect.width * dpr), h = Math.round(rect.height * dpr);
+      if (!w || !h) return;
+      if (map2dCanvas.width !== w || map2dCanvas.height !== h) { map2dCanvas.width = w; map2dCanvas.height = h; }
+      const route = cityNav && cityNav.route;
+      map2dView.route = route ? route.path.pts : null;
+      map2dView.destination = cityNav ? cityNav.destination : null;
+      map2dView.dpr = dpr;
+      realWorld.drawMap(map2dCanvas, state, map2dView);
+    }
+
     function render3DMapFrame() {
+      if (is3DMapOpen && realWorld && isCityMode()) { renderStreetMapFrame(); return; }
       if (!is3DMapOpen || !map3dRenderer) return;
       const rect = map3dCanvas.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
@@ -4725,6 +4862,7 @@
       }
       cityInitialTraffic = false;
       cityNav.update(dt, player);
+      if (realWorld) realWorld.update(dt, player);
       if (cityMissions) cityMissions.update(dt);
 
       // Red-light enforcement at signalised junctions
@@ -4869,6 +5007,18 @@
     }
 
     function applyBiome(biomeKey) {
+      const nextMap = BIOMES[biomeKey].lahoreType === 'city' ? BIOMES[biomeKey].cityMap || null : undefined;
+      if (cityWorld && nextMap !== undefined && nextMap !== cityWorldMapKey) {
+        // A different city map: start fresh rather than keep two cities in memory
+        try {
+          sessionStorage.setItem('mellowMilesRoute', biomeKey);
+          sessionStorage.setItem('mellowMilesSkipWelcome', '1');
+        } catch (e) { /* private mode */ }
+        location.reload();
+        return;
+      }
+      if (nextMap) loadCityMap(nextMap);
+      if (nextMap && !cityMaps[nextMap]) showEventToast('Loading the real Mall Road map…', 'bg-sky-400');
       const wasCity = BIOMES[currentBiomeKey] && BIOMES[currentBiomeKey].lahoreType === 'city';
       currentBiomeKey = biomeKey;
       const b = BIOMES[biomeKey];
@@ -4883,6 +5033,7 @@
       snowCapMat.color.setHex(b.snowCapColor);
       trunkMat.color.setHex(b.treeTrunk);
       document.getElementById('minimap-route-title').textContent = b.name.replace(/^[^:]+:\s*/, '');
+      document.getElementById('minimap-osm-credit').classList.toggle('hidden', !b.cityMap);
       const countryLabel = document.getElementById('current-country-label');
       if (countryLabel) {
         countryLabel.textContent = `${b.country || 'Pakistan'} • ${b.city || 'Lahore'}`;
@@ -5012,13 +5163,20 @@
     }
 
     // Event Bindings
-    document.getElementById('btn-start').addEventListener('click', () => {
+    function startDriving() {
+      if (document.getElementById('btn-start').dataset.retry) { location.reload(); return; }
       document.getElementById('welcome-modal').classList.add('hidden');
       if (!audio.enabled) {
         audio.toggle();
         document.getElementById('icon-audio-off').classList.add('hidden');
         document.getElementById('icon-audio-on').classList.remove('hidden');
       }
+    }
+    document.getElementById('btn-start').addEventListener('click', startDriving);
+    document.getElementById('btn-start-fictional').addEventListener('click', () => {
+      delete document.getElementById('btn-start').dataset.retry; // fictional city needs no map download
+      startDriving();
+      applyBiome('lahore_city');
     });
 
     document.getElementById('btn-audio').addEventListener('click', () => {
@@ -5227,7 +5385,9 @@
     bindTouch('touch-drift', 'drift');
     bindTouch('touch-nitro', 'nitro');
     bindTouch('touch-gas', 'forward');
-    bindTouch('touch-brake', 'brake');
+    // S-style brake: firm stop, then reverse when held at a standstill (phones need reverse too)
+    bindTouch('touch-brake', 'backward');
+    document.getElementById('touch-vehicle')?.addEventListener('click', () => cycleVehicle());
 
     window.addEventListener('keydown', e => {
       const k = e.key.toLowerCase();
@@ -5334,11 +5494,62 @@
     }
 
     loadPlayerProgress();
-    applyBiome('lahore_city');
+    // Players start on the real Mall Road streets. A route switch that reloads the page comes back
+    // to the chosen route without the welcome card; sound starts on the first key or tap.
+    let startRoute = 'lahore_mallroad';
+    let skipWelcome = false;
+    try {
+      const saved = sessionStorage.getItem('mellowMilesRoute');
+      if (saved && BIOMES[saved]) startRoute = saved;
+      skipWelcome = sessionStorage.getItem('mellowMilesSkipWelcome') === '1';
+      sessionStorage.removeItem('mellowMilesRoute');
+      sessionStorage.removeItem('mellowMilesSkipWelcome');
+    } catch (e) { /* private mode */ }
+    if (skipWelcome) {
+      document.getElementById('welcome-modal').classList.add('hidden');
+      const firstInput = () => {
+        window.removeEventListener('keydown', firstInput, true);
+        window.removeEventListener('pointerdown', firstInput, true);
+        startDriving();
+      };
+      window.addEventListener('keydown', firstInput, true);
+      window.addEventListener('pointerdown', firstInput, true);
+    }
+    applyBiome(startRoute);
+
+    // First-load indicator: the Start button stays disabled until the chosen streets are built
+    // (the real-map routes fetch their map JSON first), then the loading pill disappears.
+    let bootReady = false, bootFrames = 0, bootWorldAt = 0;
+    function checkBootReady(frameMs) {
+      if (bootReady) return;
+      const key = wantedCityMap();
+      const failed = !!(key && cityMapFailed[key]);
+      if (key && !failed && !(cityWorld && cityWorldMapKey === key)) return;
+      // Wait for 6 smooth frames in a row (shader compiles and model uploads stall the first
+      // second), but never more than 3 s after the streets exist, for slow laptops.
+      const now = performance.now();
+      if (!bootWorldAt) bootWorldAt = now;
+      bootFrames = frameMs < 70 ? bootFrames + 1 : 0;
+      if (!failed && bootFrames < 6 && now - bootWorldAt < 3000) return;
+      bootReady = true;
+      const btn = document.getElementById('btn-start');
+      btn.disabled = false;
+      document.getElementById('btn-start-spin')?.classList.add('hidden');
+      document.getElementById('btn-start-label').textContent = failed ? "Couldn't load the map: tap to retry" : 'Start Driving';
+      if (failed) {
+        btn.dataset.retry = '1';
+        document.getElementById('boot-loader-text').textContent = "Couldn't load the map. Check your connection and retry.";
+        document.querySelector('#boot-loader .animate-spin')?.classList.add('hidden');
+        document.getElementById('welcome-modal').classList.remove('hidden');
+      } else {
+        document.getElementById('boot-loader')?.classList.add('hidden');
+      }
+    }
 
     let lastTime = performance.now();
     function animate(now) {
       requestAnimationFrame(animate);
+      const frameMs = now - lastTime;
       const rawDt = Math.min((now - lastTime) / 1000, 0.05);
       lastTime = now;
 
@@ -5367,6 +5578,7 @@
       if (trafficModels) trafficModels.sync({ headlights: headSpotL.intensity > 0, exposure: renderer.toneMappingExposure });
       if (renderFx) renderFx.render(rawDt);
       else renderer.render(scene, camera);
+      checkBootReady(frameMs);
     }
 
     window.onload = () => {

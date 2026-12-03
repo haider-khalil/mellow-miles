@@ -14,6 +14,7 @@ import '../js/road-generator.js';
 import '../js/city-traffic.js';
 import '../js/route-navigation.js';
 import '../js/mission-system.js';
+import '../js/real-world-view.js';
 import './render-pipeline.js';
 import './vehicle-models.js';
 import './traffic-models.js';

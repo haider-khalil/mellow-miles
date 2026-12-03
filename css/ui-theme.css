@@ -1,0 +1,319 @@
+/*
+ * Mellow Miles — UI theme ("Lahore night drive").
+ * Deep ink glass panels, marigold/orange accents taken from Pakistani truck art, a display face for
+ * titles and the speedometer. The markup keeps its Tailwind classes; these rules sit on top of them.
+ * Tailwind's CDN injects its stylesheet after this one, so selectors start with `body` to win on
+ * specificity instead of using !important everywhere.
+ */
+:root {
+  --mm-ink: #07090f;
+  --mm-panel-top: rgba(30, 34, 48, 0.80);
+  --mm-panel-bot: rgba(11, 13, 21, 0.76);
+  --mm-line: rgba(255, 255, 255, 0.09);
+  --mm-line-strong: rgba(255, 255, 255, 0.18);
+  --mm-text-dim: rgba(255, 255, 255, 0.62);
+  --mm-accent: #ffb547;      /* marigold */
+  --mm-accent-2: #ff7a3d;    /* truck-art orange */
+  --mm-teal: #3ee0c5;
+  --mm-rose: #ff5d73;
+  --mm-grad: linear-gradient(135deg, #ffc964 0%, #ffb547 40%, #ff7a3d 100%);
+  --mm-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --mm-display: 'Bricolage Grotesque', 'Inter', system-ui, sans-serif;
+}
+
+/* ------------------------------------------------------------------ glass surfaces */
+body .glass-pill {
+  background: linear-gradient(180deg, var(--mm-panel-top), var(--mm-panel-bot));
+  backdrop-filter: blur(18px) saturate(1.35);
+  -webkit-backdrop-filter: blur(18px) saturate(1.35);
+  border: 1px solid var(--mm-line);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.07),
+    0 14px 34px -10px rgba(0, 0, 0, 0.6),
+    0 2px 6px rgba(0, 0, 0, 0.25);
+}
+
+body .glass-btn {
+  transition: background-color 0.18s var(--mm-ease), border-color 0.18s var(--mm-ease),
+    color 0.18s var(--mm-ease), transform 0.18s var(--mm-ease), box-shadow 0.18s var(--mm-ease);
+}
+body .glass-btn:hover {
+  background: rgba(255, 255, 255, 0.09);
+  border-color: var(--mm-line-strong);
+  transform: translateY(-1px);
+}
+body .glass-btn:active { transform: translateY(0) scale(0.97); }
+body .glass-btn.active,
+body .glass-btn.active:hover {
+  background: var(--mm-grad);
+  color: #1d1205;
+  border-color: transparent;
+  font-weight: 700;
+  box-shadow: 0 6px 18px -6px rgba(255, 140, 50, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+body button:focus-visible, body a:focus-visible, body select:focus-visible, body input:focus-visible {
+  outline: 2px solid var(--mm-accent);
+  outline-offset: 2px;
+}
+
+/* ------------------------------------------------------------------ type */
+body h1, body h3, body #location-banner-road, body #hud-speed, body #city-nav-dist, body #mm-res-head {
+  font-family: var(--mm-display);
+  letter-spacing: -0.015em;
+}
+body #hud-speed { font-weight: 700; font-variant-numeric: tabular-nums; }
+
+/* ------------------------------------------------------------------ pop-ups */
+body #settings-modal, body #map3d-modal, body #worldmap-modal, body #welcome-modal,
+body #city-nav-picker, body #mm-board, body #mm-result {
+  background: radial-gradient(120% 90% at 50% 10%, rgba(30, 22, 10, 0.45), rgba(5, 7, 12, 0.78));
+  animation: mm-fade 0.22s ease-out both;
+}
+body #settings-modal > div, body #map3d-modal > div, body #worldmap-modal > div, body #welcome-modal > div,
+body #city-nav-picker > div, body #mm-board > div, body #mm-result > div {
+  position: relative;
+  border-radius: 26px;
+  border-color: rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(26, 29, 42, 0.92), rgba(10, 12, 19, 0.92));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 30px 80px -20px rgba(0, 0, 0, 0.8);
+  animation: mm-pop 0.32s var(--mm-ease) both;
+}
+/* a thin truck-art stripe along the top edge of every pop-up */
+body #settings-modal > div::before, body #map3d-modal > div::before, body #worldmap-modal > div::before,
+body #welcome-modal > div::before, body #city-nav-picker > div::before, body #mm-board > div::before,
+body #mm-result > div::before {
+  content: '';
+  position: absolute;
+  left: 28px; right: 28px; top: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, transparent, #ff7a3d 18%, #ffb547 40%, #3ee0c5 62%, #ff5d73 82%, transparent);
+  opacity: 0.85;
+  pointer-events: none;
+}
+@keyframes mm-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes mm-pop {
+  from { opacity: 0; transform: translateY(14px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+
+/* header dot + section heading accent in pop-ups */
+body #settings-modal h3 > span:first-child, body #map3d-modal h3 > span:first-child, body #worldmap-modal h3 > span:first-child {
+  background: var(--mm-grad);
+  box-shadow: 0 0 12px rgba(255, 160, 60, 0.7);
+}
+
+/* round icon close buttons, and the text "Close" buttons of the GPS and job pop-ups */
+body #close-settings, body #close-3dmap, body #close-worldmap {
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--mm-line);
+  transition: background 0.18s, transform 0.18s;
+}
+body #close-settings:hover, body #close-3dmap:hover, body #close-worldmap:hover { background: rgba(255, 255, 255, 0.14); transform: rotate(90deg); }
+body #city-nav-picker-close, body #mm-close { border: 1px solid var(--mm-line-strong); padding-left: 14px; padding-right: 14px; }
+
+/* cards inside pop-ups */
+body #settings-modal .bg-white\/5, body #mm-board .bg-white\/5 {
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.07);
+  transition: background 0.18s, border-color 0.18s;
+}
+body #settings-modal label.bg-white\/5:hover { background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 181, 71, 0.22); }
+
+/* destination list */
+body #city-nav-list > button {
+  position: relative;
+  background: rgba(255, 255, 255, 0.035);
+  border-color: rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  padding-left: 16px;
+}
+body #city-nav-list > button::before {
+  content: '';
+  position: absolute; left: 7px; top: 12px; bottom: 12px;
+  width: 3px; border-radius: 3px;
+  background: rgba(255, 255, 255, 0.12);
+  transition: background 0.18s;
+}
+body #city-nav-list > button:hover { background: rgba(255, 181, 71, 0.10); border-color: rgba(255, 181, 71, 0.35); }
+body #city-nav-list > button:hover::before { background: var(--mm-grad); }
+
+/* job result + accept buttons: primary action uses the brand gradient */
+body #mm-res-more, body #btn-load-glb-url {
+  background: var(--mm-grad);
+  color: #1d1205;
+  border-color: transparent;
+  font-weight: 700;
+}
+
+/* ------------------------------------------------------------------ form controls */
+body #settings-modal input[type='checkbox'] {
+  appearance: none;
+  -webkit-appearance: none;
+  width: 38px; height: 22px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  position: relative;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: background 0.2s var(--mm-ease), border-color 0.2s;
+}
+body #settings-modal input[type='checkbox']::after {
+  content: '';
+  position: absolute; top: 2px; left: 2px;
+  width: 16px; height: 16px; border-radius: 50%;
+  background: #e8eaf0;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+  transition: transform 0.22s var(--mm-ease);
+}
+body #settings-modal input[type='checkbox']:checked { background: var(--mm-grad); border-color: transparent; }
+body #settings-modal input[type='checkbox']:checked::after { transform: translateX(16px); background: #fff; }
+
+body input[type='range'] {
+  -webkit-appearance: none;
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+}
+body input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px; height: 18px; border-radius: 50%;
+  background: #fff;
+  border: 4px solid #ffb547;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+body input[type='range']::-moz-range-thumb {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: #fff; border: 4px solid #ffb547; cursor: pointer;
+}
+body input[type='range']::-moz-range-progress { background: var(--mm-grad); height: 6px; border-radius: 999px; }
+
+body #settings-modal select {
+  -webkit-appearance: none;
+  appearance: none;
+  background: rgba(255, 255, 255, 0.06) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffb547' stroke-width='2.2'%3E%3Cpath d='m6 8 4 4 4-4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 8px center / 14px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 10px;
+  padding: 6px 30px 6px 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+body #settings-modal select option { background: #141826; color: #fff; }
+
+body #glb-url-input { background: rgba(255, 255, 255, 0.05); border-color: rgba(255, 255, 255, 0.12); }
+
+/* ------------------------------------------------------------------ scrollbars */
+body * { scrollbar-width: thin; scrollbar-color: rgba(255, 181, 71, 0.35) transparent; }
+body *::-webkit-scrollbar { width: 8px; height: 8px; }
+body *::-webkit-scrollbar-track { background: transparent; margin: 18px 0; }
+body *::-webkit-scrollbar-thumb { background: rgba(255, 181, 71, 0.28); border-radius: 8px; border: 2px solid transparent; background-clip: padding-box; }
+body *::-webkit-scrollbar-thumb:hover { background: rgba(255, 181, 71, 0.5); background-clip: padding-box; }
+body #route-pills-bar { scrollbar-width: none; }
+
+/* ------------------------------------------------------------------ HUD */
+body #bottom-hud > div:nth-child(2) { padding-left: 22px; padding-right: 22px; }
+body #hud-nitro-bar { background: linear-gradient(90deg, #3ee0c5, #7cf7ff); box-shadow: 0 0 10px rgba(62, 224, 197, 0.7); }
+body #btn-cruise { border: 1px solid var(--mm-line); }
+body #mission-hud > div:first-child { border-color: rgba(255, 181, 71, 0.22); }
+body #city-nav-pick {
+  background: var(--mm-grad);
+  color: #1d1205;
+  border-color: transparent;
+  font-weight: 700;
+}
+body #city-nav-icon { background: rgba(255, 181, 71, 0.14); }
+body #location-banner > div {
+  border-color: rgba(255, 181, 71, 0.3);
+  background: linear-gradient(180deg, rgba(30, 24, 14, 0.82), rgba(12, 12, 18, 0.78));
+}
+body #event-toast { border-color: rgba(255, 181, 71, 0.28); }
+body #boot-loader { border-color: rgba(255, 181, 71, 0.25); }
+body #minimap-panel { border-radius: 20px; }
+
+/* touch pedals */
+body #touch-gas { background: linear-gradient(180deg, rgba(62, 224, 197, 0.35), rgba(20, 60, 55, 0.7)); border-color: rgba(62, 224, 197, 0.45); color: #d7fff8; }
+body #touch-brake { background: linear-gradient(180deg, rgba(255, 93, 115, 0.32), rgba(70, 18, 28, 0.7)); border-color: rgba(255, 93, 115, 0.45); color: #ffe1e6; }
+
+/* ------------------------------------------------------------------ welcome card */
+body .mm-hero-badge {
+  width: 58px; height: 58px;
+  border-radius: 18px;
+  margin: 0 auto 14px;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--mm-grad);
+  box-shadow: 0 12px 30px -8px rgba(255, 130, 50, 0.75), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  color: #1d1205;
+}
+body .mm-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-size: 10px; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase;
+  color: var(--mm-accent);
+  margin-bottom: 6px;
+}
+body .mm-eyebrow::before, body .mm-eyebrow::after { content: ''; width: 18px; height: 1px; background: rgba(255, 181, 71, 0.5); }
+body .mm-title { font-family: var(--mm-display); font-weight: 800; font-size: 34px; line-height: 1; letter-spacing: -0.03em; margin-bottom: 12px; }
+body .mm-title span {
+  background: var(--mm-grad);
+  -webkit-background-clip: text; background-clip: text;
+  color: transparent;
+}
+/* truck-art chevron band */
+body .mm-band {
+  height: 8px; margin: 18px -28px 18px;
+  background:
+    repeating-linear-gradient(135deg, #ff7a3d 0 8px, #ffb547 8px 16px, #3ee0c5 16px 24px, #ff5d73 24px 32px);
+  opacity: 0.85;
+  mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 15%, #000 85%, transparent);
+}
+body .mm-keys { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 22px; text-align: left; }
+body .mm-key {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  font-size: 11.5px; color: rgba(255, 255, 255, 0.72);
+}
+body kbd {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10.5px; font-weight: 700;
+  min-width: 22px; padding: 3px 6px;
+  border-radius: 7px;
+  text-align: center;
+  color: #fff;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.06));
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+body #btn-start {
+  background: var(--mm-grad);
+  color: #1d1205;
+  font-weight: 800;
+  font-size: 15px;
+  letter-spacing: 0.01em;
+  padding-top: 14px; padding-bottom: 14px;
+  box-shadow: 0 14px 30px -10px rgba(255, 120, 50, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  transition: transform 0.2s var(--mm-ease), box-shadow 0.2s var(--mm-ease), filter 0.2s;
+}
+body #btn-start:not(:disabled):hover { transform: translateY(-2px); filter: brightness(1.05); box-shadow: 0 18px 36px -10px rgba(255, 120, 50, 0.9), inset 0 1px 0 rgba(255, 255, 255, 0.5); }
+body #btn-start:disabled { filter: saturate(0.4); opacity: 0.75; }
+body #btn-start-spin { border-color: rgba(29, 18, 5, 0.3); border-top-color: #1d1205; }
+
+@media (prefers-reduced-motion: reduce) {
+  body *, body *::before, body *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+
+/* short screens (phones in landscape): keep the Start button above the fold */
+@media (max-height: 520px) {
+  body .mm-hero-badge { display: none; }
+  body .mm-title { font-size: 26px; margin-bottom: 6px; }
+  body .mm-band { margin: 10px -28px; height: 6px; }
+  body #welcome-modal > div { padding: 16px 20px; }
+  body #welcome-modal .touch-only { margin-bottom: 12px; padding: 10px; }
+  body #btn-start { padding-top: 11px; padding-bottom: 11px; }
+}

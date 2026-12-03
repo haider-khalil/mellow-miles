@@ -119,6 +119,9 @@ function create({ world, renderer }) {
     pendingWeather = [key, exposure];
     const wet = key === 'rain';
     cityRoad.color.copy(roadBase.color).setHex(wet ? 0x8a8a8a : 0xffffff);
+    // shop boards light up at night (works before the texture upgrade finishes)
+    const signs = key === 'night' ? 0.85 : key === 'rain' || key === 'mist' ? 0.18 : 0;
+    (M.glowMats || []).forEach(m => { m.emissiveIntensity = signs / Math.max(0.05, exposure); });
     if (ready) {
       cityRoad.roughness = wet ? 0.38 : 1;
       M.mat.sidewalk.roughness = wet ? 0.55 : 1;

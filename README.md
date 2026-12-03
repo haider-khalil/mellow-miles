@@ -28,6 +28,13 @@ The `Deploy to GitHub Pages` workflow is manual-only. In the repository's **Acti
 
 Code layout: `src/main.js` loads the systems in `js/` (city, traffic, missions, pedestrians, vehicles), then `src/render-pipeline.js` and the game itself in `src/game.js`. `src/three-global.js` exposes Three.js as `window.THREE` for the `js/` modules.
 
+## Phones, tablets and laptops
+
+- Touch devices get on-screen pedals (steer, GAS, BRK, NOS, drift) in portrait and landscape, a **Car** button to switch vehicles and a compact HUD. Touch mode follows the input type, not the screen width; add `?touch` or `?notouch` to the URL to force it either way.
+- Holding BRK at a standstill reverses, like S on a keyboard. Reverse speed is capped at about 29 km/h for every vehicle.
+- On laptops the top bar stays on one row: the route list scrolls sideways, and weather and time of day are in **Settings**.
+- The Start button reads "Loading Lahore…" until the streets are built and the first frames run smoothly. If the map can't be downloaded, it offers a retry instead.
+
 ## Graphics
 
 `src/render-pipeline.js` handles the lighting and look:
@@ -89,6 +96,16 @@ The city appears at once with small procedural textures; `src/city-materials.js`
 - Old-city and market streets have concrete electricity poles with cross-arms, occasional transformers and three sagging overhead wires; poles are solid to the car.
 - The original full-size downloads are kept out of git in `assets/textures/city/src/`; `node tools/convert-textures.mjs` rebuilds the WebP files from them. Production builds copy only the WebP files.
 
+### Real buildings (Lahore map)
+
+- On the Lahore map, buildings use real outlines from OpenStreetMap (© OpenStreetMap contributors, ODbL). `tools/osm/osm-to-map.mjs` simplifies them and writes `footprints` into `assets/maps/<key>.json`.
+- Known landmarks get a style, a storey count and features through the converter's `LANDMARKS` table. Examples: the GPO (cream verandahs, clock tower, chhatris), Lahore Museum (red brick, dome), the High Court, Neela Gumbad, churches, mosques, tombs and cinemas. Other outlines are styled from their OSM tags.
+- Facade styles include colonial red brick, cream verandahs, bazaar plazas and modern ribbon glass. Rooftops carry water tanks, stair rooms and masts.
+- Street-facing walls get shop shutters and English/Urdu shop boards. The boards are generic made-up names and adverts, and they glow at night.
+- Summit Minar is modelled from its point of interest.
+- Filler blocks avoid real outlines and landmarks. The colonial Mall Road district gets lawn trees instead of extra blocks.
+- Heights are approximate: OSM rarely tags storeys. Outlines that cannot fit beside the roads, even after shrinking, are skipped (about 80 of 600).
+
 ## Pedestrians
 
 The Settings panel has Low (6), Medium (12), High (18), and Very High (24) pedestrian density options. The pooled pedestrian system loads idle, walk, and run animations once, varies model scale and clothing colors, follows the roadside on Lahore's Androon, Mall Road, Canal Bank, and MM Alam routes, and uses existing crosswalks. Pedestrians wait when nearby vehicles approach; ambient traffic slows for an active crossing. The pedestrian system is disabled on free drive, non-Lahore routes, and the Ring Road/Wagah highway routes.
@@ -98,6 +115,7 @@ Models are stylized low-poly adults rather than photoreal or specifically Pakist
 ## Third-party assets
 
 City textures are from [Poly Haven](https://polyhaven.com) under CC0 1.0 (no attribution required; credited in Settings anyway). Vehicle model credits are in [assets/models/vehicles/CREDITS.md](assets/models/vehicles/CREDITS.md).
+Real Mall Road map data is © OpenStreetMap contributors under the ODbL (see [assets/maps/README.md](assets/maps/README.md)).
 Procedurally synthesized engine, tyre, crash, scrape, ambient and horn loops are original Mellow Miles CC0 assets; details are in [assets/audio/CREDITS.md](assets/audio/CREDITS.md).
 
 The pedestrian GLBs are Quaternius models released under CC0 1.0; the license text is included in `assets/models/pedestrians/LICENSE-Quaternius.txt`.
@@ -122,7 +140,7 @@ Vehicle-system limitations: the procedural traffic models are representative rat
 
 ## City road network (default route)
 
-The **City Network** route (first pill in the route bar; the game now starts there) replaces the single endless road with a connected, Lahore-inspired city of about 2.2 × 2.2 km. Traffic drives on the **left**, as in Pakistan. The classic endless routes (Androon, Mall, Canal, MM Alam, Ring Road, Wagah and the international scenic routes) are unchanged and still selectable.
+The **City Network** route (first pill in the route bar; the game starts on **Real Mall Road**, described below, and the welcome card links here) replaces the single endless road with a connected, Lahore-inspired city of about 2.2 × 2.2 km. Traffic drives on the **left**, as in Pakistan. The classic endless routes (Androon, Mall, Canal, MM Alam, Ring Road, Wagah and the international scenic routes) are unchanged and still selectable.
 
 What the network contains:
 
@@ -152,6 +170,34 @@ Code lives in `js/`:
 
 All city geometry, textures and signs are procedural (canvas textures and merged Three.js geometry). No new third-party assets or packages were added, and `assets/` gained no new files. The geography is a stylised, Lahore-inspired layout: real place names are used for flavour, but their positions are not accurate. Pedestrians stay disabled on the City Network route for now.
 
+### Real Mall Road (OpenStreetMap)
+
+The **Real Mall Road** route uses the real street layout of about 2.1 × 2.0 km of central Lahore,
+from the Lahore Museum and Anarkali to Charing Cross and Regal Chowk. It runs on the same road,
+traffic, navigation, jobs and Rapier systems as the City Network, but reads its roads, junctions,
+signals, building footprints, parks and named places from `assets/maps/mall-road.json`.
+
+- Mall Road, Lytton Road, Queen's Road, McLeod Road and the other dual carriageways are divided
+  roads. One-way streets keep their direction from OpenStreetMap.
+- 28 real places (Lahore Museum, GPO, Lahore High Court, Punjab University, KEMU, the Islamic
+  Summit Minar and others) are GPS destinations and job stops.
+- About 530 real building footprints are placed as boxes with the game's facades. The streets are
+  then filled in with generated buildings.
+- Road widths come from the game's road classes, not the real roads. Roads at the edge of the
+  area end in turning heads. Landmark models (Badshahi Mosque, Chauburji) are not placed on this
+  route.
+- **Feels like the real place** (`js/real-world-view.js`):
+  - Floating name boards stand over real places (GPO, High Court, Lahore Museum and others) as you drive past.
+  - A banner names the road when you turn onto it and the landmark you are passing ("Mall Road, near General Post Office").
+  - The minimap shows your live GPS coordinates, with a **Real view** link to the same spot on Google Maps (satellite) for comparison.
+  - **M** opens a top-down street map with real road names, building footprints, parks and places, plus a "See this spot on Google Maps" button. You can drag and zoom it.
+- Switching between the City Network and Real Mall Road reloads the page, so only one city is kept
+  in memory.
+
+Map data © OpenStreetMap contributors, under the ODbL. The map file is a derived database and stays
+ODbL; see [assets/maps/README.md](assets/maps/README.md) for the licence and how to rebuild it from
+OpenStreetMap with `tools/osm/osm-to-map.mjs`.
+
 ### City jobs
 
 Press **K** (or click the job pill, top right) on the City Network route to open job requests. Requests expire and new ones arrive. Every job uses the GPS for its route.
@@ -171,4 +217,4 @@ During a job, these offences are fined by e-challan: running a red light, speedi
 
 Posted limits: Ring Road 80 km/h, arterials 60, avenues 50, streets 30. The GPS panel shows the current limit.
 
-**Realistic driving** (Settings, on by default) uses real-world acceleration for each vehicle (coupe 0–100 km/h in about 5.5 s, rickshaw 0–50 in about 10 s), braking of about 1 g, light rolling and aerodynamic drag, and a tyre grip limit when cornering. **S** brakes like a pedal: it bites within about 0.1 s and gets firmer the longer you hold it (a coupe stops from 60 km/h in about 20 m). **Space** is a full ABS emergency stop (about 25 m from 80 km/h), and steering while braking no longer starts a drift (drift is on Shift). Turning it off restores the arcade handling.
+**Realistic driving** (Settings, on by default) uses real-world acceleration for each vehicle (coupe 0–100 km/h in about 5.5 s, rickshaw 0–50 in about 10 s), braking of about 1 g, light rolling and aerodynamic drag, and a tyre grip limit when cornering. **S** brakes like a pedal: a light tap slows gently, and holding it reaches full braking within about 0.35 s (a hypercar stops from 100 km/h in about 30 m). **Space** is the emergency stop (about 21 m from 100 km/h). Steering follows a bicycle model, so at low speed the car turns on a radius of about 4–5 m for U-turns and junction turns, and at speed the tyre grip limit takes over. Lifting off the throttle slows the car through engine braking, and steering while braking no longer starts a drift (drift is on Shift). Turning it off restores the arcade handling.
