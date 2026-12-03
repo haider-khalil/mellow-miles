@@ -862,6 +862,7 @@
       get cityNav() { return cityNav; },
       get cityMissions() { return cityMissions; },
       get cityWorld() { return cityWorld; },
+      get cityPhysics() { return cityPhysics; },
       get renderFx() { return renderFx; },
       applyWeather: k => applyWeather(k),
       registerImpact: v => registerVehicleImpact(v)
@@ -2722,6 +2723,8 @@
     let cityTraffic = null;
     let cityNav = null;
     let cityMissions = null;
+    let cityPhysics = null;
+    let cityPhysicsReady = false;
     let cityBuildFailed = false;
     let cityActive = false;
     let cityInitialTraffic = true;
@@ -2755,6 +2758,17 @@
           createChauburjiMonument,
           createWalledCityGate,
           createChaiDhabaStop
+        });
+        cityPhysicsReady = false;
+        const physicsWorld = cityWorld;
+        import('./city-physics.js').then(({ createCityPhysics }) =>
+          createCityPhysics(physicsWorld.network)
+        ).then(physics => {
+          if (cityWorld !== physicsWorld) { physics.dispose(); return; }
+          cityPhysics = physics;
+          cityPhysicsReady = true;
+        }).catch(error => {
+          console.error('[Mellow Miles Rapier] City physics failed to initialize.', error);
         });
         cityWorld.group.visible = false;
         scene.add(cityWorld.group);
@@ -3393,7 +3407,7 @@
       }
     }
 
-    function resolveWorldCollisions() {
+    function resolveWorldCollisions(dt = 1 / 60) {
       if (!settings.collisionsEnabled || settings.freeDrive) return;
 
       if (isCityMode()) {
@@ -3422,6 +3436,24 @@
             if (!av.active || Math.abs(av.y - state.y) > 2.5) continue;
             resolveCircleHit(av.worldX, av.worldZ, av.radius, 0.35, av.velocityX, av.velocityZ);
           }
+        }
+        if (cityPhysicsReady && cityPhysics) {
+          const dims = currentVehicleKey === 'truck'
+            ? { width: 2.3, length: 6.3, height: 1.8 }
+            : currentVehicleKey === 'motorcycle'
+              ? { width: 0.72, length: 2.1, height: 1.2 }
+              : currentVehicleKey === 'rickshaw'
+                ? { width: 1.5, length: 3.1, height: 1.6 }
+                : { width: 1.9, length: 4.8, height: 1.4 };
+          const result = cityPhysics.syncAndStep({
+            x: state.x, y: state.y, z: state.z, yaw: state.yaw,
+            vx: state.vx, vz: state.vz, dt,
+            ...dims
+          });
+          state.x = result.x;
+          state.z = result.z;
+          state.vx = result.vx;
+          state.vz = result.vz;
         }
         return;
       }
@@ -3604,7 +3636,7 @@
       state.x += state.vx * dt;
       state.z += state.vz * dt;
 
-      resolveWorldCollisions();
+      resolveWorldCollisions(dt);
 
       const totalSpeed = Math.hypot(state.vx, state.vz);
       state.speed = forwardSpeed;

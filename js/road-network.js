@@ -229,6 +229,16 @@
     query(x, z) {
       return this.map.get(this.key(Math.floor(x / this.cell), Math.floor(z / this.cell))) || EMPTY;
     }
+    values() {
+      const seen = new Set();
+      const values = [];
+      for (const list of this.map.values()) {
+        for (const item of list) {
+          if (!seen.has(item)) { seen.add(item); values.push(item); }
+        }
+      }
+      return values;
+    }
   }
   const EMPTY = [];
 
@@ -433,6 +443,7 @@
       pois: [],
       colliders: new Grid(24),
       roadGrid: new Grid(24),
+      rapierColliders: [],
       laneList: []
     };
     edges.forEach(edge => {
@@ -706,17 +717,20 @@
   // Colliders: segments, circles and oriented boxes with a vertical extent
   function addSegmentCollider(network, ax, az, bx, bz, r, y0, y1, tag) {
     const c = { type: 'seg', ax, az, bx, bz, r, y0, y1, tag };
+    network.rapierColliders.push(c);
     const m = r + 3;
     network.colliders.insert(c, Math.min(ax, bx) - m, Math.min(az, bz) - m, Math.max(ax, bx) + m, Math.max(az, bz) + m);
     return c;
   }
   function addCircleCollider(network, x, z, r, y0, y1, tag) {
     const c = { type: 'circle', x, z, r, y0, y1, tag };
+    network.rapierColliders.push(c);
     network.colliders.insert(c, x - r - 3, z - r - 3, x + r + 3, z + r + 3);
     return c;
   }
   function addBoxCollider(network, cx, cz, hx, hz, yaw, y0, y1, tag) {
     const c = { type: 'box', cx, cz, hx, hz, c: Math.cos(yaw), s: Math.sin(yaw), y0, y1, tag };
+    network.rapierColliders.push(c);
     const m = Math.hypot(hx, hz) + 3;
     network.colliders.insert(c, cx - m, cz - m, cx + m, cz + m);
     return c;
