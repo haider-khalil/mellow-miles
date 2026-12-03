@@ -3,176 +3,188 @@ import RAPIER from '@dimforge/rapier3d-compat';
 export async function createCityPhysics(network) {
   await RAPIER.init();
   const world = new RAPIER.World({ x: 0, y: -9.81, z: 0 });
+  const controller = world.createCharacterController(0.02);
+  controller.setUp({ x: 0, y: 1, z: 0 });
+  controller.setSlideEnabled(true);
+  controller.disableAutostep();
+  controller.disableSnapToGround();
 
-  const fixed = RAPIER.RigidBodyDesc.fixed();
   for (const c of network.rapierColliders || []) {
-    const body = world.createRigidBody(fixed);
+    const body = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+    body.userData = { tag: c.tag || 'obstacle' };
+
     let halfHeight = Math.max(0.25, (c.y1 - c.y0) * 0.5);
     let cy = c.y0 + halfHeight;
-    let hx, hz, cx, cz, yaw = 0;
+    let cx = 0, cz = 0, yaw = 0;
+    let colliderDesc;
 
     if (c.type === 'circle') {
-      cx = c.x; cz = c.z; hx = c.r; hz = c.r;
+      cx = c.x;
+      cz = c.z;
+      colliderDesc = RAPIER.ColliderDesc.cylinder(halfHeight, c.r);
     } else if (c.type === 'box') {
-      cx = c.cx; cz = c.cz; hx = c.hx; hz = c.hz; yaw = Math.atan2(c.s, c.c);
+      cx = c.cx;
+      cz = c.cz;
+      yaw = Math.atan2(c.s, c.c);
+      colliderDesc = RAPIER.ColliderDesc.cuboid(c.hx, halfHeight, c.hz);
     } else {
       cx = (c.ax + c.bx) * 0.5;
       cz = (c.az + c.bz) * 0.5;
-      const dx = c.bx - c.ax, dz = c.bz - c.az;
+      const dx = c.bx - c.ax;
+      const dz = c.bz - c.az;
       const length = Math.hypot(dx, dz);
-      hx = length * 0.5; hz = c.r; yaw = Math.atan2(dx, dz);
+      yaw = Math.atan2(dx, dz);
+      colliderDesc = RAPIER.ColliderDesc.cuboid(c.r, halfHeight, length * 0.5);
     }
 
     body.setTranslation({ x: cx, y: cy, z: cz }, true);
-    if (yaw) body.setRotation({ x: 0, y: Math.sin(yaw * 0.5), z: 0, w: Math.cos(yaw * 0.5) }, true);
-    const colliderDesc = c.type === 'circle'
-      ? RAPIER.ColliderDesc.ball(c.r)
-      : RAPIER.ColliderDesc.cuboid(hx, halfHeight, hz);
+    if (yaw) {
+      body.setRotation({ x: 0, y: Math.sin(yaw * 0.5), z: 0, w: Math.cos(yaw * 0.5) }, true);
+    }
     world.createCollider(colliderDesc
       .setFriction(0.8)
-      .setRestitution(c.tag === 'median' ? 0.08 : 0.12), body);
+      .setRestitution(c.tag === 'median' ? 0.1 : 0.2), body);
   }
 
   let player = null;
-  let lastX = 0, lastZ = 0;
+  let playerCollider = null;
+  let playerDims = null;
+  let lastX = 0;
+  let lastZ = 0;
   let initialized = false;
-  const trafficBodies = new WeakMap();
-  const rayDir = { x: 0, y: -1, z: 0 };
-  const tempForward = { x: 0, y: 0, z: 0 };
-  const tempRight = { x: 0, y: 0, z: 0 };
+  const trafficBodies = new Map();
 
   function ensurePlayer(width, length, height) {
-    if (player) return;
-    player = world.createRigidBody(
-      RAPIER.RigidBodyDesc.dynamic()
-        .setCanSleep(false)
-        .setGravityScale(0, true)
-        .lockRotations()
-        .setLinearDamping(0.12)
-        .setAngularDamping(0.25)
-        .setAdditionalMass(100)
-    );
-    world.createCollider(
+    if (!player) {
+      player = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+      player.userData = { tag: 'player' };
+    }
+    if (playerCollider && playerDims &&
+      playerDims.width === width && playerDims.length === length && playerDims.height === height) return;
+    if (playerCollider) world.removeCollider(playerCollider, true);
+    playerCollider = world.createCollider(
       RAPIER.ColliderDesc.cuboid(width * 0.5, height * 0.5, length * 0.5)
         .setFriction(0.75)
-        .setRestitution(0.05)
-        .setContactForceEventThreshold(1),
+        .setRestitution(0.05),
       player
     );
+    playerDims = { width, length, height };
   }
 
-  function syncAndStep({
-    x, y, z, yaw, vx, vz, width, length, height, dt,
-    throttle = 0, brake = 0, steer = 0, forwardSpeed = 0
-  }) {
+  function syncAndStep({ prevX, prevZ, x, y, z, yaw, vx, vz, width, length, height }) {
     ensurePlayer(width, length, height);
-    const jumped = initialized && Math.hypot(x - lastX, z - lastZ) > 15;
-    const shouldInitialize = !initialized || jumped;
-    if (shouldInitialize) {
+
+    const teleported = !initialized || Math.hypot(x - lastX, z - lastZ) > 15;
+    if (teleported) {
+      player.setNextKinematicTranslation({ x, y: y + height * 0.5, z });
+      player.setNextKinematicRotation({
+        x: 0,
+        y: Math.sin(yaw * 0.5),
+        z: 0,
+        w: Math.cos(yaw * 0.5)
+      });
+      world.step();
       player.setTranslation({ x, y: y + height * 0.5, z }, true);
-      player.setLinvel({ x: vx, y: 0, z: vz }, true);
+      player.setRotation({
+        x: 0,
+        y: Math.sin(yaw * 0.5),
+        z: 0,
+        w: Math.cos(yaw * 0.5)
+      }, true);
       initialized = true;
+      lastX = x;
+      lastZ = z;
+      return { x, z, vx, vz, contacts: [] };
     }
-    if (shouldInitialize) {
-      player.setRotation({ x: 0, y: Math.sin(yaw * 0.5), z: 0, w: Math.cos(yaw * 0.5) }, true);
-    }
 
-    world.timestep = Math.min(1 / 30, Math.max(1 / 120, dt));
+    const desired = { x: x - prevX, y: 0, z: z - prevZ };
+    controller.computeColliderMovement(playerCollider, desired);
+    const movement = controller.computedMovement();
 
-    const co = Math.cos(yaw), si = Math.sin(yaw);
-    tempForward.x = -si;
-    tempForward.z = co;
-    tempRight.x = co;
-    tempRight.z = si;
+    const resolvedX = prevX + movement.x;
+    const resolvedZ = prevZ + movement.z;
+    const contacts = [];
 
-    const wheelLong = length * 0.34;
-    const wheelLat = width * 0.42;
-    const restLength = 0.75;
-    const springStrength = 4200;
-    const damperStrength = 620;
-    const wheelFeedback = [];
-    const wheelPoints = [
-      [-wheelLat, wheelLong],
-      [wheelLat, wheelLong],
-      [-wheelLat, -wheelLong],
-      [wheelLat, -wheelLong]
-    ];
+    const blockedX = desired.x - movement.x;
+    const blockedZ = desired.z - movement.z;
+    for (let i = 0; i < controller.numComputedCollisions(); i++) {
+      const collision = controller.computedCollision(i);
+      if (!collision) continue;
 
-    for (let i = 0; i < wheelPoints.length; i++) {
-      const localX = wheelPoints[i][0];
-      const localZ = wheelPoints[i][1];
-      const wx = x + co * localX - si * localZ;
-      const wz = z + si * localX + co * localZ;
-      const rayOrigin = { x: wx, y: y + height * 0.5 + 0.25, z: wz };
-      const hit = world.castRayAndGetNormal(new RAPIER.Ray(rayOrigin, rayDir), restLength + 0.4, true);
-      let compression = 0;
-
-      if (hit) {
-        compression = restLength - hit.toi;
-        if (compression > 0) {
-          const lin = player.linvel();
-          const verticalSpeed = lin.y;
-          const suspension = compression * springStrength - verticalSpeed * damperStrength;
-          player.applyImpulse({ x: 0, y: suspension * dt, z: 0 }, true);
-
-          const pointVelocity = player.velocityAtPoint({ x: wx, y: rayOrigin.y, z: wz });
-          const lateralSpeed = pointVelocity.x * tempRight.x + pointVelocity.z * tempRight.z;
-          const lateralImpulse = -lateralSpeed * 950 * dt;
-          player.applyImpulse({
-            x: tempRight.x * lateralImpulse,
-            y: 0,
-            z: tempRight.z * lateralImpulse
-          }, true);
-
-          const forwardForce = throttle * 2600 - brake * 3200;
-          player.applyImpulse({
-            x: tempForward.x * forwardForce * dt,
-            y: 0,
-            z: tempForward.z * forwardForce * dt
-          }, true);
-        }
+      const tag = collision.collider?.parent()?.userData?.tag || 'obstacle';
+      const restitution = tag === 'median' ? 0.1 : 0.2;
+      let nx = blockedX;
+      let nz = blockedZ;
+      if (Math.abs(nx) < 0.002 && Math.abs(nz) < 0.002) {
+        const normal = collision.normal1 || collision.normal2;
+        if (!normal) continue;
+        nx = normal.x || 0;
+        nz = normal.z || 0;
       }
-      wheelFeedback.push({ hit: Boolean(hit), compression: Math.max(compression, 0), wheelX: wx, wheelZ: wz });
+      const normalLength = Math.hypot(nx, nz);
+      if (normalLength < 0.001) continue;
+      const ux = nx / normalLength;
+      const uz = nz / normalLength;
+      const lost = vx * ux + vz * uz;
+      if (lost > 0) {
+        vx -= (1 + restitution) * lost * ux;
+        vz -= (1 + restitution) * lost * uz;
+      }
+      contacts.push({ tag, nx: ux, nz: uz, impactSpeed: Math.max(0, lost) });
     }
 
-    const steeringGrip = 1 - Math.min(1, Math.abs(forwardSpeed) / 18);
-    const yawImpulse = steer * forwardSpeed * steeringGrip * 18 * dt;
-    player.applyTorqueImpulse({ x: 0, y: yawImpulse, z: 0 }, true);
-
-    const lin = player.linvel();
-    player.setLinvel({
-      x: lin.x,
-      y: Math.min(lin.y, 1.2),
-      z: lin.z
-    }, true);
-
+    player.setNextKinematicTranslation({ x: resolvedX, y: y + height * 0.5, z: resolvedZ });
+    player.setNextKinematicRotation({
+      x: 0,
+      y: Math.sin(yaw * 0.5),
+      z: 0,
+      w: Math.cos(yaw * 0.5)
+    });
     world.step();
 
-    const p = player.translation();
-    const v = player.linvel();
-    lastX = p.x;
-    lastZ = p.z;
-    return { x: p.x, y: p.y - height * 0.5, z: p.z, vx: v.x, vz: v.z, yaw: Math.atan2(2 * player.rotation().y * player.rotation().w, 1 - 2 * player.rotation().y * player.rotation().y), wheelFeedback };
+    lastX = resolvedX;
+    lastZ = resolvedZ;
+    return { x: resolvedX, z: resolvedZ, vx, vz, contacts };
   }
 
-  function syncTraffic(pool) {
-    if (!player) return;
+  function syncTraffic(pool, playerX, playerZ) {
+    for (const [vehicle, proxy] of trafficBodies) {
+      const active = vehicle.active &&
+        Math.hypot(vehicle.worldX - playerX, vehicle.worldZ - playerZ) <= 120;
+      if (!active) {
+        proxy.collider.setEnabled(false);
+        proxy.body.setEnabled(false);
+        trafficBodies.delete(vehicle);
+      }
+    }
+
     for (const vehicle of pool || []) {
       if (!vehicle.active) continue;
+      if (Math.hypot(vehicle.worldX - playerX, vehicle.worldZ - playerZ) > 120) continue;
       let proxy = trafficBodies.get(vehicle);
       if (!proxy) {
-        const rb = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
-        const halfLength = Math.max(1.0, (vehicle.len || 4) * 0.5);
-        const halfWidth = Math.max(0.5, (vehicle.width || 1.8) * 0.5);
-        world.createCollider(RAPIER.ColliderDesc.cuboid(halfWidth, 0.75, halfLength)
-          .setFriction(0.7)
-          .setRestitution(0.08), rb);
-        proxy = rb;
-        trafficBodies.set(vehicle, rb);
+        const body = world.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased());
+        body.userData = { tag: 'traffic' };
+        const collider = world.createCollider(
+          RAPIER.ColliderDesc.cuboid(
+            Math.max(0.5, (vehicle.width || 1.8) * 0.5),
+            0.75,
+            Math.max(1, (vehicle.len || 4) * 0.5)
+          ).setFriction(0.7).setRestitution(0.08),
+          body
+        );
+        proxy = { body, collider };
+        trafficBodies.set(vehicle, proxy);
       }
-      const yaw = vehicle.hx !== 0 || vehicle.hz !== 0 ? Math.atan2(-vehicle.hx, vehicle.hz) : 0;
-      proxy.setNextKinematicTranslation({ x: vehicle.worldX, y: vehicle.y + 0.75, z: vehicle.worldZ });
-      proxy.setNextKinematicRotation({
+      const yaw = Math.atan2(-vehicle.hx, vehicle.hz);
+      proxy.body.setEnabled(true);
+      proxy.collider.setEnabled(true);
+      proxy.body.setNextKinematicTranslation({
+        x: vehicle.worldX,
+        y: vehicle.y + 0.75,
+        z: vehicle.worldZ
+      });
+      proxy.body.setNextKinematicRotation({
         x: 0,
         y: Math.sin(yaw * 0.5),
         z: 0,
@@ -182,8 +194,16 @@ export async function createCityPhysics(network) {
   }
 
   function dispose() {
+    controller.free();
     world.free();
   }
 
-  return { syncAndStep, syncTraffic, dispose, get world() { return world; }, get player() { return player; } };
+  return {
+    syncAndStep,
+    syncTraffic,
+    dispose,
+    get world() { return world; },
+    get player() { return player; },
+    get playerCollider() { return playerCollider; }
+  };
 }

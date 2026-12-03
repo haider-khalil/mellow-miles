@@ -3407,10 +3407,37 @@
       }
     }
 
-    function resolveWorldCollisions(dt = 1 / 60, forwardSpeed = 0) {
+    function resolveWorldCollisions(dt = 1 / 60, forwardSpeed = 0, prevX = state.x, prevZ = state.z) {
       if (!settings.collisionsEnabled || settings.freeDrive) return;
 
       if (isCityMode()) {
+        if (cityPhysicsReady && cityPhysics) {
+          const dims = currentVehicleKey === 'truck'
+            ? { width: 2.3, length: 6.3, height: 1.8 }
+            : currentVehicleKey === 'motorcycle'
+              ? { width: 0.72, length: 2.1, height: 1.2 }
+              : currentVehicleKey === 'rickshaw'
+                ? { width: 1.5, length: 3.1, height: 1.6 }
+                : { width: 1.9, length: 4.8, height: 1.4 };
+          const result = cityPhysics.syncAndStep({
+            prevX, prevZ,
+            x: state.x, y: state.y, z: state.z, yaw: state.yaw,
+            vx: state.vx, vz: state.vz,
+            ...dims
+          });
+          state.x = result.x;
+          state.z = result.z;
+          state.vx = result.vx;
+          state.vz = result.vz;
+          for (const contact of result.contacts || []) {
+            if (contact.impactSpeed > 3) {
+              registerVehicleImpact(Math.min(24, contact.impactSpeed * 0.9));
+            }
+          }
+          cityPhysics.syncTraffic(cityTraffic ? cityTraffic.pool : [], state.x, state.z);
+          return;
+        }
+
         const carRadius = currentVehicleKey === 'truck' ? 1.55
           : currentVehicleKey === 'motorcycle' ? 0.62
             : currentVehicleKey === 'rickshaw' ? 0.95 : 1.18;
@@ -3436,35 +3463,6 @@
             if (!av.active || Math.abs(av.y - state.y) > 2.5) continue;
             resolveCircleHit(av.worldX, av.worldZ, av.radius, 0.35, av.velocityX, av.velocityZ);
           }
-        }
-        if (cityPhysicsReady && cityPhysics) {
-          const dims = currentVehicleKey === 'truck'
-            ? { width: 2.3, length: 6.3, height: 1.8 }
-            : currentVehicleKey === 'motorcycle'
-              ? { width: 0.72, length: 2.1, height: 1.2 }
-              : currentVehicleKey === 'rickshaw'
-                ? { width: 1.5, length: 3.1, height: 1.6 }
-                : { width: 1.9, length: 4.8, height: 1.4 };
-          const result = cityPhysics.syncAndStep({
-            x: state.x, y: state.y, z: state.z, yaw: state.yaw,
-            vx: state.vx, vz: state.vz, dt,
-            throttle: (keys.forward ? 1 : 0) - (keys.backward ? 0.65 : 0),
-            brake: (keys.brake ? 1 : 0) + (keys.backward && forwardSpeed > 0.5 ? 1 : 0),
-            steer: state.steerAngle,
-            forwardSpeed,
-            ...dims
-          });
-          state.x = result.x;
-          state.z = result.z;
-          state.vx = result.vx;
-          state.vz = result.vz;
-          state.yaw = result.yaw;
-          if (result.wheelFeedback) {
-            const compression = result.wheelFeedback.reduce((sum, wheel) => sum + wheel.compression, 0);
-            const targetOffset = THREE.MathUtils.clamp(compression * 0.04 - 0.03, -0.12, 0.12);
-            state.suspOffsetY = THREE.MathUtils.lerp(state.suspOffsetY, targetOffset, Math.min(1, dt * 8));
-          }
-          cityPhysics.syncTraffic(cityTraffic ? cityTraffic.pool : []);
         }
         return;
       }
@@ -3644,10 +3642,12 @@
       state.vx = newForwardX * forwardSpeed + newRightX * lateralSpeed;
       state.vz = newForwardZ * forwardSpeed + newRightZ * lateralSpeed;
 
+      const prevX = state.x;
+      const prevZ = state.z;
       state.x += state.vx * dt;
       state.z += state.vz * dt;
 
-      resolveWorldCollisions(dt, forwardSpeed);
+      resolveWorldCollisions(dt, forwardSpeed, prevX, prevZ);
 
       const totalSpeed = Math.hypot(state.vx, state.vz);
       state.speed = forwardSpeed;
