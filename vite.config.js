@@ -27,7 +27,7 @@ function copyStatic() {
 export default defineConfig({
   base: './',
   publicDir: false,
-  server: { port: 5173, open: '/mellow_miles_3d_lahore_scenic_driving_game_1.html' },
+  server: { port: 5173, open: '/' },
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 2000,

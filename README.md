@@ -11,7 +11,7 @@ npm install
 npm run dev
 ```
 
-This opens `http://localhost:5173/mellow_miles_3d_lahore_scenic_driving_game_1.html`. Add `?debug` to the URL to expose `window.__mellowDebug` for testing.
+This opens `http://localhost:5173/`. Add `?debug` to the URL to expose `window.__mellowDebug` for testing.
 
 A plain static server (`python -m http.server`) no longer works on the source files, because the code imports `three` as an npm module. To produce a static build:
 
