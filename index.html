@@ -135,110 +135,171 @@
     })();
   </script>
 </head>
-<body class="text-white antialiased">
+<body class="text-white antialiased menu-active">
   <!-- Fullscreen 3D Canvas -->
   <canvas id="game-canvas"></canvas>
 
-  <!-- Top HUD Bar -->
-  <header class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-    <!-- Left: Brand + Sound + Route/Biome Selector -->
-    <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
-      <div class="hide-touch hide-laptop glass-pill rounded-full px-3.5 py-2 flex items-center gap-2.5">
-        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span class="text-xs sm:text-sm font-semibold tracking-wider uppercase text-white/95">Mellow Miles</span>
+  <!-- Top HUD Bar: Asphalt 8 Arcade Header + Top-Center Nitro Bar -->
+  <header class="fixed top-0 left-0 right-0 z-20 px-3 sm:px-5 py-2.5 flex items-center justify-between gap-3 pointer-events-none">
+    <!-- Left: Skewed Brand + Stage/World + Audio/Horn -->
+    <div class="topbar-wing topbar-wing-left flex items-center gap-1.5 pointer-events-auto relative">
+      <div class="hide-touch topbar-brand-chip">
+        <span class="topbar-live-dot" aria-hidden="true"></span>
+        <span class="topbar-brand-text">MELLOW<span>MILES</span></span>
       </div>
 
-      <button id="btn-audio" title="Toggle Engine & Ambient Audio" class="glass-pill glass-btn rounded-full p-2.5 text-white/85 hover:text-white cursor-pointer" aria-label="Toggle Audio">
+      <button id="btn-worldmap" title="Open 3D World Map — Switch Countries & Cities (W)" class="topbar-action-btn cursor-pointer">
+        <svg class="w-3.5 h-3.5 text-cyan-300 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+        </svg>
+        <span id="current-country-label" class="hide-touch hide-laptop">Pakistan • Lahore</span>
+      </button>
+
+      <button id="btn-route-menu" type="button" aria-expanded="false" aria-controls="route-pills-bar" class="hide-touch topbar-action-btn topbar-route-btn cursor-pointer">
+        <span class="topbar-route-kicker">TRACK</span>
+        <span id="active-route-label" class="topbar-route-name">City Network</span>
+        <svg class="w-3.5 h-3.5 text-cyan-300 transition-transform" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="m6 8 4 4 4-4" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </button>
+
+      <button id="btn-audio" title="Toggle Engine & Ambient Audio" class="topbar-hex-btn cursor-pointer" aria-label="Toggle Audio">
         <svg id="icon-audio-off" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM23 9l-6 6M17 9l6 6"/>
         </svg>
-        <svg id="icon-audio-on" class="w-4 h-4 hidden text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <svg id="icon-audio-on" class="w-4 h-4 hidden text-cyan-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M11 5L6 9H2v6h4l5 4V5zM15.54 8.46a5 5 0 010 7.07M19.07 4.93a10 10 0 010 14.14"/>
         </svg>
       </button>
 
-      <button id="btn-horn" title="Honk Horn (G)" class="glass-pill glass-btn rounded-full p-2.5 text-amber-200 hover:text-white cursor-pointer" aria-label="Honk Horn">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <button id="btn-horn" title="Honk Horn (G)" class="topbar-hex-btn cursor-pointer" aria-label="Honk Horn">
+        <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M11 5.882V19.24a1.76 1.76 0 01-3.417.592l-2.147-6.15M18 13a3 3 0 100-6M5.436 13.683A4.001 4.001 0 017 6h1.832c4.1 0 7.625-1.234 9.168-3v14c-1.543-1.766-5.067-3-9.168-3H7a3.988 3.988 0 01-1.564-.317z"/>
         </svg>
       </button>
 
-      <!-- Interactive 3D World Globe / Country & City Selector Button -->
-      <button id="btn-worldmap" title="Open 3D World Map — Switch Countries & Cities (W)" class="glass-pill glass-btn rounded-full px-3 py-2 text-xs font-semibold text-sky-200 border border-sky-400/30 flex items-center gap-1.5 cursor-pointer">
-        <svg class="w-3.5 h-3.5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M3.055 11H5a2 2 0 012 2v1a2 2 0 002 2 2 2 0 012 2v2.945M8 3.935V5.5A2.5 2.5 0 0010.5 8h.5a2 2 0 012 2 2 2 0 104 0 2 2 0 012-2h1.064M15 20.488V18a2 2 0 012-2h3.064M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
-        </svg>
-        <span id="current-country-label" class="hide-touch">Pakistan • Lahore</span>
-      </button>
-
-      <!-- Route / Biome Switcher Pills -->
-      <div id="route-pills-bar" class="hide-touch glass-pill rounded-full p-1 flex flex-nowrap items-center gap-1 max-w-[92vw] overflow-x-auto">
-        <button data-biome="lahore_city" class="biome-btn glass-btn active rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-semibold text-sky-200 cursor-pointer whitespace-nowrap">City Network</button>
-        <button data-biome="lahore_mallroad" class="biome-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-sky-200 cursor-pointer whitespace-nowrap">Real Mall Road</button>
-        <button data-biome="lahore_androon" class="biome-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium cursor-pointer whitespace-nowrap">Androon &amp; Food St</button>
-        <button data-biome="lahore_mall" class="biome-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-amber-200 cursor-pointer whitespace-nowrap">Mall &amp; Orange Line</button>
-        <button data-biome="lahore_canal" class="biome-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-emerald-200 cursor-pointer whitespace-nowrap">Canal Bank Rd</button>
-        <button data-biome="lahore_mmalam" class="biome-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-amber-200 cursor-pointer whitespace-nowrap">MM Alam &amp; Liberty</button>
-        <button data-biome="lahore_ring" class="biome-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-emerald-200 cursor-pointer whitespace-nowrap">Ring Rd L-20</button>
-        <button data-biome="lahore_wagah" class="biome-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-rose-200 cursor-pointer whitespace-nowrap">Wagah Border Rd</button>
-        <span class="text-white/20 px-0.5">|</span>
-        <button data-biome="tokyo_wangan" class="biome-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-fuchsia-200 cursor-pointer whitespace-nowrap">Tokyo Shuto</button>
-        <button data-biome="dubai_szr" class="biome-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-amber-300 cursor-pointer whitespace-nowrap">Dubai SZR</button>
-        <button data-biome="alpine" class="biome-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-white/80 cursor-pointer whitespace-nowrap">Swiss Alps</button>
-        <button data-biome="sunset" class="biome-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-white/80 cursor-pointer whitespace-nowrap">California Coast</button>
+      <div id="route-pills-bar" class="route-popover hidden" role="menu" aria-label="Select route">
+        <div class="route-popover-section">
+          <span class="route-strip-label">LAHORE ROUTES</span>
+          <div class="route-popover-grid">
+            <button data-biome="lahore_city" class="biome-btn glass-btn active cursor-pointer">City Network</button>
+            <button data-biome="lahore_mallroad" class="biome-btn glass-btn text-sky-200 cursor-pointer">Real Mall Road</button>
+            <button data-biome="lahore_androon" class="biome-btn glass-btn cursor-pointer">Androon &amp; Food St</button>
+            <button data-biome="lahore_mall" class="biome-btn glass-btn text-amber-200 cursor-pointer">Mall &amp; Orange Line</button>
+            <button data-biome="lahore_canal" class="biome-btn glass-btn text-emerald-200 cursor-pointer">Canal Bank Rd</button>
+            <button data-biome="lahore_mmalam" class="biome-btn glass-btn text-amber-200 cursor-pointer">MM Alam &amp; Liberty</button>
+            <button data-biome="lahore_ring" class="biome-btn glass-btn text-emerald-200 cursor-pointer">Ring Rd L-20</button>
+            <button data-biome="lahore_wagah" class="biome-btn glass-btn text-rose-200 cursor-pointer">Wagah Border Rd</button>
+          </div>
+        </div>
+        <div class="route-popover-section">
+          <span class="route-strip-label">WORLD &amp; SCENIC</span>
+          <div class="route-popover-grid">
+            <button data-biome="tokyo_wangan" class="biome-btn glass-btn text-fuchsia-200 cursor-pointer">Tokyo Shuto</button>
+            <button data-biome="dubai_szr" class="biome-btn glass-btn text-amber-300 cursor-pointer">Dubai SZR</button>
+            <button data-biome="alpine" class="biome-btn glass-btn text-white/80 cursor-pointer">Swiss Alps</button>
+            <button data-biome="sunset" class="biome-btn glass-btn text-white/80 cursor-pointer">California Coast</button>
+          </div>
+        </div>
       </div>
     </div>
 
-    <!-- Right: Time of Day + Camera + 3D Map + Reset + Settings -->
-    <div class="flex flex-wrap items-center gap-2 pointer-events-auto">
+    <!-- Center: Asphalt 8 Iconic Top-Center Segmented Nitro Bar -->
+    <div class="a8-nitro-hud hide-touch pointer-events-none" aria-label="Nitro Boost">
+      <div class="a8-nitro-header">
+        <span class="a8-nitro-label">NITRO</span>
+        <span class="a8-nitro-key">N</span>
+      </div>
+      <div class="a8-nitro-track">
+        <div id="hud-nitro-bar" class="a8-nitro-fill" style="width: 100%"></div>
+        <div class="a8-nitro-segments" aria-hidden="true">
+          <span></span><span></span><span></span><span></span>
+        </div>
+      </div>
+    </div>
 
-      <button id="btn-camera" title="Cycle Camera (V)" class="glass-pill glass-btn rounded-full px-3 py-2 text-xs font-medium text-white/90 flex items-center gap-1.5 cursor-pointer">
-        <svg class="w-3.5 h-3.5 text-sky-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+    <!-- Right: Skewed Camera, Map, Reset, Settings, Feedback -->
+    <div class="topbar-wing topbar-wing-right flex items-center gap-1.5 pointer-events-auto">
+      <button id="btn-camera" title="Cycle Camera (V)" class="topbar-action-btn cursor-pointer">
+        <svg class="w-3.5 h-3.5 text-cyan-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/>
         </svg>
         <span id="camera-label" class="hide-touch hide-laptop">Chase Cam</span>
       </button>
 
-      <button id="btn-3dmap" title="Open Full 3D Route Map (M)" class="hide-touch glass-pill glass-btn rounded-full px-3 py-2 text-xs font-medium text-amber-200 flex items-center gap-1.5 cursor-pointer">
+      <button id="btn-3dmap" title="Open Full 3D Route Map (M)" class="hide-touch topbar-action-btn cursor-pointer">
         <svg class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
         </svg>
-        <span class="hide-laptop">3D Map</span>
+        <span class="hide-laptop">Map</span>
       </button>
 
-      <button id="touch-vehicle" title="Switch vehicle (B)" class="touch-only glass-pill glass-btn rounded-full px-3 py-2 text-xs font-semibold text-rose-200 cursor-pointer" style="display:none">Car</button>
+      <button id="touch-vehicle" title="Switch vehicle (B)" class="touch-only topbar-action-btn text-rose-200 cursor-pointer" style="display:none">Car</button>
 
-      <button id="btn-reset" title="Reset Vehicle to Road (R)" class="glass-pill glass-btn rounded-full p-2 text-white/85 cursor-pointer">
+      <button id="btn-reset" title="Reset Vehicle to Road (R)" class="topbar-hex-btn cursor-pointer" aria-label="Reset Vehicle">
         <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
         </svg>
       </button>
 
-      <button id="btn-settings" title="Drive Settings, Garage & Radio (O)" class="glass-pill glass-btn rounded-full px-3 py-2 text-xs font-medium text-emerald-200 flex items-center gap-1.5 cursor-pointer">
-        <svg class="w-3.5 h-3.5 text-emerald-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <button id="btn-settings" title="Drive Settings, Garage & Radio (O)" class="topbar-action-btn topbar-action-accent cursor-pointer">
+        <svg class="w-3.5 h-3.5 text-cyan-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/>
           <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/>
         </svg>
-        <span class="hide-touch">Settings</span>
+        <span class="hide-touch">Setup</span>
       </button>
 
-      <a id="btn-feedback" href="https://github.com/haider-khalil/mellow-miles/issues/new" target="_blank" rel="noopener" title="Tell us what to improve" class="glass-pill glass-btn rounded-full px-3 py-2 text-xs font-medium text-amber-200 flex items-center gap-1.5 cursor-pointer">
-        <svg class="w-3.5 h-3.5 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+      <a id="btn-feedback" href="https://github.com/haider-khalil/mellow-miles/issues/new" target="_blank" rel="noopener" title="Tell us what to improve" class="topbar-hex-btn cursor-pointer" aria-label="Feedback">
+        <svg class="w-4 h-4 text-pink-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6 3.5-3H19a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h.5z"/>
         </svg>
-        <span class="hide-touch">Feedback</span>
       </a>
     </div>
   </header>
+  <script>
+    (function () {
+      var trigger = document.getElementById('btn-route-menu');
+      var menu = document.getElementById('route-pills-bar');
+      var label = document.getElementById('active-route-label');
+      if (!trigger || !menu || !label) return;
+      function syncLabel() {
+        var active = menu.querySelector('.biome-btn.active');
+        if (active) label.textContent = active.textContent.trim();
+      }
+      function closeMenu() {
+        menu.classList.add('hidden');
+        trigger.setAttribute('aria-expanded', 'false');
+      }
+      trigger.addEventListener('click', function (e) {
+        e.stopPropagation();
+        var open = menu.classList.toggle('hidden');
+        trigger.setAttribute('aria-expanded', String(!open));
+      });
+      menu.addEventListener('click', function (e) {
+        if (e.target.closest('.biome-btn')) {
+          setTimeout(syncLabel, 0);
+          closeMenu();
+        }
+      });
+      document.addEventListener('click', function (e) {
+        if (!menu.classList.contains('hidden') && !menu.contains(e.target) && !trigger.contains(e.target)) {
+          closeMenu();
+        }
+      });
+      new MutationObserver(syncLabel).observe(menu, { subtree: true, attributes: true, attributeFilter: ['class'] });
+      syncLabel();
+    })();
+  </script>
 
   <!-- Settings, Garage, Radio & Time Trial Modal (Toggle with O) -->
-  <div id="settings-modal" class="fixed inset-0 z-30 hidden flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
+  <div id="settings-modal" class="fixed inset-0 z-30 hidden flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="settings-title">
     <div class="glass-pill rounded-3xl max-w-2xl w-full p-5 sm:p-6 text-white shadow-2xl border border-white/15 flex flex-col gap-4 max-h-[88vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b border-white/10 pb-3">
         <div>
           <h3 class="text-base sm:text-lg font-semibold tracking-tight flex items-center gap-2">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
-            <span>Settings &amp; Garage</span>
+            <span id="settings-title">Garage &amp; Drive Setup</span>
           </h3>
           <p class="text-[11px] text-white/60">Customize driving rules, traffic, supercar flames, paint, radio &amp; time trials</p>
         </div>
@@ -251,7 +312,7 @@
 
       <!-- Weather & time of day (moved out of the top bar to keep the HUD clear) -->
       <div class="flex flex-col gap-2 p-3 rounded-2xl bg-white/5 border border-white/10">
-        <span class="text-xs font-semibold text-white">Weather &amp; Time of Day</span>
+        <span class="settings-section-title">Environment <span>Weather &amp; time of day</span></span>
         <div id="weather-pills" class="flex flex-wrap items-center gap-1.5">
           <button data-weather="clear" class="weather-btn glass-btn active rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium cursor-pointer">Clear</button>
           <button data-weather="golden" class="weather-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-white/80 cursor-pointer">Golden</button>
@@ -263,6 +324,7 @@
 
       <!-- World & Driving Mode Toggles -->
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <div class="settings-section-title sm:col-span-2">Road &amp; traffic <span>Choose how the city moves</span></div>
         <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
           <div>
             <div class="text-xs font-semibold text-white">Free Drive Mode</div>
@@ -326,6 +388,18 @@
           </select>
         </label>
 
+        <div class="settings-section-title sm:col-span-2">Garage <span>Choose a vehicle and tune its appearance</span></div>
+        <div id="garage-vehicle-picker" class="garage-vehicle-picker sm:col-span-2" aria-label="Choose vehicle">
+          <button data-vehicle="coupe" class="vehicle-btn active" type="button" aria-pressed="true">Sport Coupe</button>
+          <button data-vehicle="hypercar" class="vehicle-btn" type="button" aria-pressed="false">V12 Hypercar</button>
+          <button data-vehicle="bugatti_chiron" class="vehicle-btn" type="button" aria-pressed="false">Bugatti Chiron</button>
+          <button data-vehicle="ev_supercar" class="vehicle-btn" type="button" aria-pressed="false">EV Supercar</button>
+          <button data-vehicle="rickshaw" class="vehicle-btn" type="button" aria-pressed="false">Rickshaw</button>
+          <button data-vehicle="motorcycle" class="vehicle-btn" type="button" aria-pressed="false">Motorcycle</button>
+          <button data-vehicle="truck" class="vehicle-btn" type="button" aria-pressed="false">Jingle Truck</button>
+          <button data-vehicle="suv" class="vehicle-btn" type="button" aria-pressed="false">Off-Road SUV</button>
+        </div>
+
         <button id="btn-repair-vehicle" class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 text-left hover:bg-emerald-500/20 transition sm:col-span-2">
           <span class="block text-xs font-semibold text-emerald-200">Repair Vehicle</span>
           <span id="vehicle-damage-label" class="block text-[10px] text-white/55">Damage: 0% · restore vehicle performance</span>
@@ -346,6 +420,7 @@
           <div class="mt-1 text-[9px] text-white/40">Ratings and mass factor are game tuning values, not manufacturer specifications.</div>
         </div>
 
+        <div class="settings-section-title sm:col-span-2">Audio &amp; effects <span>Sound and visual feedback</span></div>
         <label class="flex flex-col gap-2 p-3 rounded-2xl bg-white/5 border border-white/10 sm:col-span-2">
           <span class="flex items-center justify-between">
             <span class="text-xs font-semibold text-white">Master Audio Volume</span>
@@ -354,6 +429,7 @@
           <input id="opt-audio-volume" type="range" min="0" max="100" step="5" value="55" class="w-full accent-emerald-400 cursor-pointer">
         </label>
 
+        <div class="settings-section-title sm:col-span-2">Driving assists &amp; performance <span>Gameplay and rendering options</span></div>
         <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
           <div>
             <div class="text-xs font-semibold text-white">Supercar Exhaust Flames</div>
@@ -603,84 +679,78 @@
     </a>
   </aside>
 
-  <!-- Bottom Speedometer, Drivable Vehicle Switcher, Drift & Cruise HUD -->
+  <!-- Bottom instrument dock: Gran Turismo-style Analog Gauge Cluster + Telemetry -->
   <footer id="bottom-hud" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2 pointer-events-none w-max max-w-[96vw]">
-    <!-- Drivable Vehicle Switcher Bar (Cycle with B) -->
-    <div id="vehicle-bar" class="hide-touch glass-pill rounded-full p-1 flex flex-wrap justify-center items-center gap-1 pointer-events-auto">
-      <button data-vehicle="coupe" class="vehicle-btn glass-btn active rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer">Coupe</button>
-      <button data-vehicle="hypercar" class="vehicle-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-rose-200 cursor-pointer">V12 Hypercar</button>
-      <button data-vehicle="bugatti_chiron" class="vehicle-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-sky-200 cursor-pointer">Bugatti Chiron</button>
-      <button data-vehicle="ev_supercar" class="vehicle-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-cyan-200 cursor-pointer">EV Supercar</button>
-      <button data-vehicle="rickshaw" class="vehicle-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-emerald-200 cursor-pointer">Rickshaw</button>
-      <button data-vehicle="motorcycle" class="vehicle-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-amber-200 cursor-pointer">Motorcycle</button>
-      <button data-vehicle="truck" class="vehicle-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-amber-200 cursor-pointer">Jingle Truck</button>
-      <button data-vehicle="suv" class="vehicle-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-sky-200 cursor-pointer">SUV</button>
-    </div>
-
-    <div class="glass-pill rounded-full px-5 py-2.5 flex items-center gap-4 sm:gap-5 pointer-events-auto">
-      <div class="flex items-baseline gap-1.5">
-        <span id="hud-speed" class="font-mono-num text-2xl sm:text-3xl font-semibold tracking-tight text-white">0</span>
-        <span class="text-[11px] uppercase tracking-widest text-white/55">km/h</span>
-      </div>
-
-      <div class="h-7 w-px bg-white/15"></div>
-
-      <div class="flex flex-col items-center">
-        <span class="text-[10px] uppercase tracking-wider text-white/45">Gear</span>
-        <span id="hud-gear" class="font-mono-num text-sm font-semibold text-emerald-300">D1</span>
-      </div>
-
-      <div class="hide-touch h-7 w-px bg-white/15"></div>
-
-      <div class="hide-touch flex flex-col items-center">
-        <span class="text-[10px] uppercase tracking-wider text-white/45">Distance</span>
-        <span id="hud-dist" class="font-mono-num text-sm font-medium text-white/90">0.0 km</span>
-      </div>
-
-      <div class="hide-touch h-7 w-px bg-white/15"></div>
-
-      <div class="hide-touch flex flex-col items-center">
-        <span class="text-[10px] uppercase tracking-wider text-amber-300">Chai</span>
-        <span id="hud-chai" class="font-mono-num text-sm font-semibold text-amber-200">0</span>
-      </div>
-
-      <div class="h-7 w-px bg-white/15"></div>
-
-      <!-- NOS Boost Bar -->
-      <div class="flex flex-col items-start gap-1">
-        <span class="text-[10px] uppercase tracking-wider text-cyan-300">NOS</span>
-        <div class="w-14 h-2 rounded-full bg-white/15 overflow-hidden">
-          <div id="hud-nitro-bar" class="h-full bg-cyan-400 transition-all duration-75" style="width: 100%"></div>
+    <div class="hud-main glass-pill pointer-events-auto" role="group" aria-label="Driving telemetry">
+      <!-- Circular Analog Speedometer & Gear Dial -->
+      <div class="hud-dial" aria-hidden="false">
+        <svg class="hud-dial-svg" viewBox="0 0 164 164" width="164" height="164" aria-hidden="true">
+          <defs>
+            <linearGradient id="mm-speed-grad" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#8eaa98" />
+              <stop offset="55%" stop-color="#c59a56" />
+              <stop offset="100%" stop-color="#d65b50" />
+            </linearGradient>
+          </defs>
+          <!-- Outer bezel & tick marks -->
+          <circle cx="82" cy="82" r="75" fill="rgba(10, 16, 22, 0.72)" stroke="rgba(220, 226, 228, 0.14)" stroke-width="1.5" />
+          <circle cx="82" cy="82" r="68" fill="none" stroke="rgba(242, 240, 233, 0.1)" stroke-width="7" stroke-linecap="round" stroke-dasharray="284.84 427.26" transform="rotate(150 82 82)" />
+          <!-- Tick marks around the 240° sweep -->
+          <circle cx="82" cy="82" r="60" fill="none" stroke="rgba(242, 240, 233, 0.22)" stroke-width="4" stroke-dasharray="1.5 22.24" transform="rotate(150 82 82)" />
+          <!-- Active speed arc -->
+          <circle id="hud-speed-arc" cx="82" cy="82" r="68" fill="none" stroke="url(#mm-speed-grad)" stroke-width="7" stroke-linecap="round" stroke-dasharray="284.84 427.26" stroke-dashoffset="284.84" transform="rotate(150 82 82)" />
+          <!-- Bottom NOS arc (90° centered at bottom) -->
+          <circle cx="82" cy="82" r="54" fill="none" stroke="rgba(242, 240, 233, 0.1)" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="84.82 339.29" transform="rotate(45 82 82)" />
+          <circle id="hud-nitro-arc" cx="82" cy="82" r="54" fill="none" stroke="#34d399" stroke-width="3.5" stroke-linecap="round" stroke-dasharray="84.82 339.29" stroke-dashoffset="0" transform="rotate(45 82 82)" />
+          <!-- Sweeping needle -->
+          <g id="hud-speed-needle" transform="rotate(-120 82 82)">
+            <line x1="82" y1="82" x2="82" y2="21" stroke="#c59a56" stroke-width="2.2" stroke-linecap="round" />
+            <circle cx="82" cy="82" r="4.5" fill="#c59a56" stroke="#101820" stroke-width="1.5" />
+          </g>
+        </svg>
+        <div class="hud-dial-center">
+          <span id="hud-speed" class="font-mono-num text-2xl sm:text-3xl font-semibold tracking-tight text-white">0</span>
+          <span class="hud-speed-unit">KM/H</span>
+          <span id="hud-gear" class="hud-dial-gear font-mono-num text-sm font-semibold text-emerald-300">D1</span>
         </div>
       </div>
 
-      <div id="hud-drift-divider" class="h-7 w-px bg-white/15 hidden"></div>
-      <div id="hud-drift-box" class="flex flex-col items-center hidden">
-        <span class="text-[10px] uppercase tracking-wider text-amber-300">Drift</span>
-        <span id="hud-drift-score" class="font-mono-num text-sm font-bold text-amber-300">0</span>
+      <!-- Compact Side Telemetry Stack -->
+      <div class="hud-telemetry-stack">
+        <div class="hide-touch hud-metric">
+          <span class="hud-caption">DISTANCE</span>
+          <span id="hud-dist" class="font-mono-num text-sm font-medium text-white/90">0.0 km</span>
+        </div>
+
+        <div class="hide-touch hud-metric hud-chai">
+          <span class="hud-caption">CHAI</span>
+          <span id="hud-chai" class="font-mono-num text-sm font-semibold text-amber-200">0</span>
+        </div>
+
+        <div id="hud-drift-divider" class="hud-divider hidden" aria-hidden="true"></div>
+        <div id="hud-drift-box" class="hud-metric hud-drift hidden">
+          <span class="hud-caption">DRIFT</span>
+          <span id="hud-drift-score" class="font-mono-num text-sm font-bold text-amber-300">0</span>
+        </div>
+
+        <button id="btn-cruise" type="button" aria-pressed="false" title="Toggle Cruise Control (C)" class="cursor-pointer">
+          <span class="hud-caption">CRUISE</span>
+          <span id="cruise-state">OFF</span>
+        </button>
       </div>
-
-      <div class="h-7 w-px bg-white/15"></div>
-
-      <button id="btn-cruise" title="Toggle Cruise Control (C)" class="rounded-full px-3 py-1 text-xs font-medium bg-white/10 hover:bg-white/20 text-white/80 transition cursor-pointer">
-        Cruise: <span id="cruise-state">OFF</span>
-      </button>
     </div>
 
-    <div class="hide-touch hidden sm:flex items-center gap-3 text-[11px] text-white/55 tracking-wide bg-slate-950/40 px-3.5 py-1 rounded-full backdrop-blur-sm">
-      <span><strong class="text-white/85">WASD / Arrows</strong> Drive</span>
-      <span>•</span>
-      <span><strong class="text-sky-300">W</strong> World Globe</span>
-      <span>•</span>
-      <span><strong class="text-cyan-300">N</strong> Nitro</span>
-      <span>•</span>
-      <span><strong class="text-amber-300">Shift</strong> Drift</span>
-      <span>•</span>
-      <span><strong class="text-white/85">B</strong> Vehicle</span>
-      <span>•</span>
-      <span><strong class="text-emerald-300">K</strong> Jobs</span>
-      <span>•</span>
-      <span><strong class="text-emerald-300">O</strong> Settings</span>
+    <!-- Drivable Vehicle Switcher Bar (Cycle with B) -->
+    <div id="vehicle-bar" class="hide-touch glass-pill rounded-full p-1 flex flex-wrap justify-center items-center gap-1 pointer-events-auto" role="group" aria-label="Select vehicle">
+      <span class="vehicle-bar-label" aria-hidden="true">VEHICLE</span>
+      <button data-vehicle="coupe" aria-pressed="true" class="vehicle-btn glass-btn active rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer">Coupe</button>
+      <button data-vehicle="hypercar" aria-pressed="false" class="vehicle-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-rose-200 cursor-pointer">V12 Hypercar</button>
+      <button data-vehicle="bugatti_chiron" aria-pressed="false" class="vehicle-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-sky-200 cursor-pointer">Bugatti Chiron</button>
+      <button data-vehicle="ev_supercar" aria-pressed="false" class="vehicle-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-cyan-200 cursor-pointer">EV Supercar</button>
+      <button data-vehicle="rickshaw" aria-pressed="false" class="vehicle-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-emerald-200 cursor-pointer">Rickshaw</button>
+      <button data-vehicle="motorcycle" aria-pressed="false" class="vehicle-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-amber-200 cursor-pointer">Motorcycle</button>
+      <button data-vehicle="truck" aria-pressed="false" class="vehicle-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-amber-200 cursor-pointer">Jingle Truck</button>
+      <button data-vehicle="suv" aria-pressed="false" class="vehicle-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-sky-200 cursor-pointer">SUV</button>
     </div>
   </footer>
 
@@ -714,41 +784,64 @@
 
 
   <!-- Welcome Intro Modal -->
-  <div id="welcome-modal" class="fixed inset-0 z-30 flex items-center justify-center p-4 bg-slate-950/65 backdrop-blur-md transition-opacity duration-300">
-    <div class="glass-pill rounded-3xl max-w-md w-full p-6 sm:p-7 text-center text-white shadow-2xl border border-white/15 max-h-[94vh] overflow-y-auto overflow-x-hidden">
-      <div class="mm-hero-badge">
-        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
-        </svg>
-      </div>
-      <div class="mm-eyebrow">Lahore · Early preview</div>
-      <h1 class="mm-title">Mellow <span>Miles</span></h1>
-      <p class="text-sm text-white/75 leading-relaxed mb-1">
-        Drive the <strong>real streets of Mall Road, Lahore</strong>: Anarkali, the GPO, Regal Chowk and Charing Cross, with traffic, signals and GPS.
-      </p>
-      <p class="hide-touch text-xs text-white/55 leading-relaxed">
-        Press <strong class="text-amber-200">K</strong> for delivery and taxi jobs that pay PKR. Your feedback shapes what comes next.
-      </p>
-      <div class="mm-band" aria-hidden="true"></div>
-      <p class="touch-only text-xs text-white/75 leading-relaxed bg-white/5 rounded-2xl p-3.5 mb-6 border border-white/10">Use the on-screen <strong class="text-emerald-300">GAS</strong>, <strong class="text-rose-300">BRK</strong> and arrow buttons to drive. Tap <strong class="text-sky-200">Destinations</strong> for GPS, <strong class="text-amber-200">Jobs</strong> for paid work, and the minimap for the street map.</p>
-      <div class="hide-touch mm-keys">
-        <div class="mm-key"><span>Drive</span><span><kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd></span></div>
-        <div class="mm-key"><span>Hard stop</span><kbd>Space</kbd></div>
-        <div class="mm-key"><span>Jobs</span><kbd>K</kbd></div>
-        <div class="mm-key"><span>GPS</span><kbd>J</kbd></div>
-        <div class="mm-key"><span>Nitro · Drift</span><span><kbd>N</kbd> <kbd>⇧</kbd></span></div>
-        <div class="mm-key"><span>Vehicle · Map</span><span><kbd>B</kbd> <kbd>M</kbd></span></div>
-        <div class="mm-key"><span>Settings</span><kbd>O</kbd></div>
-        <div class="mm-key"><span>Photo mode</span><kbd>H</kbd></div>
-      </div>
-      <button id="btn-start" disabled class="w-full py-3 rounded-full bg-white text-slate-900 font-semibold text-sm hover:bg-emerald-50 transition shadow-lg cursor-pointer disabled:opacity-60 disabled:cursor-wait flex items-center justify-center gap-2">
-        <span id="btn-start-spin" class="w-3.5 h-3.5 rounded-full border-2 border-slate-400 border-t-slate-900 animate-spin"></span>
-        <span id="btn-start-label">Loading Lahore…</span>
-      </button>
-      <div class="mt-3 flex items-center justify-between text-[11px] text-white/50">
-        <button id="btn-start-fictional" class="underline hover:text-white/80 cursor-pointer">Or try the fictional City Network</button>
-        <a href="https://github.com/haider-khalil/mellow-miles/issues/new" target="_blank" rel="noopener" class="underline hover:text-white/80">Send feedback</a>
-      </div>
+  <div id="welcome-modal" class="fixed inset-0 z-30 flex items-center justify-center p-4 transition-opacity duration-300" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+    <div class="welcome-shell">
+      <section class="welcome-main">
+        <div class="welcome-brandline">
+          <span class="mm-hero-badge" aria-hidden="true">
+            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
+              <path d="M7 25 14 7h4l7 18M10 19h12M14 12l-2 5m8-5 2 5M15.5 22h1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </span>
+          <span class="welcome-brand">MELLOW MILES <span>LAHORE · 01</span></span>
+        </div>
+        <div class="mm-eyebrow">A city made to be driven</div>
+        <h1 id="welcome-title" class="mm-title">Find your<br><span>own line.</span></h1>
+        <p class="welcome-description">
+          Take the wheel through Mall Road, Anarkali and the streets in between. A living Lahore, built for the long way home.
+        </p>
+        <div class="welcome-edition">
+          <span class="welcome-live-mark"></span>
+          <span>EARLY ACCESS</span>
+          <span class="welcome-edition-divider"></span>
+          <span>LAHORE · PAKISTAN</span>
+        </div>
+        <details class="welcome-credits">
+          <summary>About Mellow Miles <span aria-hidden="true">+</span></summary>
+          <p>Made for the streets of Lahore. Vehicle models by <a href="https://sketchfab.com/DanielZhabotinsky" target="_blank" rel="noopener">Daniel Zhabotinsky</a> and <a href="https://sketchfab.com/Nirmal.Justin" target="_blank" rel="noopener">Nirmal.Justin</a> (CC BY 4.0); map data by <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL).</p>
+        </details>
+      </section>
+
+      <section class="welcome-side">
+        <div class="welcome-side-head">
+          <span class="welcome-side-label">YOUR DRIVE BEGINS HERE</span>
+          <span class="welcome-side-index">MM / 01</span>
+        </div>
+        <p class="hide-touch welcome-prompt">A little room to roam.</p>
+        <p class="hide-touch welcome-subprompt">Find the rhythm of the city. The rest is up to you.</p>
+        <div class="hide-touch mm-keys" role="group" aria-label="Keyboard controls">
+          <div class="mm-key"><span class="mm-key-label">Drive</span><span class="mm-key-bindings"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div>
+          <div class="mm-key"><span class="mm-key-label">Hard stop</span><span class="mm-key-bindings"><kbd>SPACE</kbd></span></div>
+          <div class="mm-key"><span class="mm-key-label">Navigate</span><span class="mm-key-bindings"><kbd>J</kbd></span></div>
+          <div class="mm-key"><span class="mm-key-label">Deliveries</span><span class="mm-key-bindings"><kbd>K</kbd></span></div>
+          <div class="mm-key"><span class="mm-key-label">Boost · drift</span><span class="mm-key-bindings"><kbd>N</kbd><kbd>SHIFT</kbd></span></div>
+          <div class="mm-key"><span class="mm-key-label">Vehicle · map</span><span class="mm-key-bindings"><kbd>B</kbd><kbd>M</kbd></span></div>
+        </div>
+        <p class="touch-only welcome-touch-note">Use the on-screen steering, GAS and BRK controls to drive. Choose a destination with GPS, take a delivery, or explore the map.</p>
+        <div class="welcome-actions">
+          <button id="btn-start" disabled class="cursor-pointer disabled:cursor-wait flex items-center justify-center gap-2">
+            <span id="btn-start-spin" class="w-3.5 h-3.5 rounded-full border-2 border-slate-400 border-t-slate-900 animate-spin"></span>
+            <span id="btn-start-label">Loading Lahore…</span>
+            <span class="welcome-play-arrow" aria-hidden="true">↗</span>
+          </button>
+          <button id="btn-start-fictional" class="welcome-secondary">Explore City Network <span aria-hidden="true">→</span></button>
+          <button id="btn-welcome-settings" class="welcome-secondary">Garage &amp; drive setup <span aria-hidden="true">↗</span></button>
+        </div>
+        <div class="welcome-footer">
+          <span>DRIVE / WASD OR TOUCH <span>·</span> H FOR PHOTO MODE</span>
+          <a href="https://github.com/haider-khalil/mellow-miles/issues/new" target="_blank" rel="noopener">FEEDBACK ↗</a>
+        </div>
+      </section>
     </div>
   </div>
 

@@ -1892,7 +1892,9 @@
       }
 
       document.querySelectorAll('.vehicle-btn').forEach(btn => {
-        btn.classList.toggle('active', btn.dataset.vehicle === vehicleKey);
+        const selected = btn.dataset.vehicle === vehicleKey;
+        btn.classList.toggle('active', selected);
+        btn.setAttribute('aria-pressed', String(selected));
       });
       updateGarageSpecs(vehicleKey);
 
@@ -4068,6 +4070,11 @@
       if (speedKmh !== lastHudCache.speed) {
         lastHudCache.speed = speedKmh;
         document.getElementById('hud-speed').textContent = speedKmh;
+        const speedFrac = Math.min(1, Math.max(0, speedKmh / 320));
+        const speedArcEl = document.getElementById('hud-speed-arc');
+        if (speedArcEl) speedArcEl.style.strokeDashoffset = (284.84 * (1 - speedFrac)).toFixed(2);
+        const needleEl = document.getElementById('hud-speed-needle');
+        if (needleEl) needleEl.setAttribute('transform', `rotate(${(-120 + speedFrac * 240).toFixed(1)} 82 82)`);
       }
       if (gear !== lastHudCache.gear) {
         lastHudCache.gear = gear;
@@ -4084,6 +4091,8 @@
         lastHudCache.nitro = nitroPct;
         const nitroBarEl = document.getElementById('hud-nitro-bar');
         if (nitroBarEl) nitroBarEl.style.width = nitroPct + '%';
+        const nitroArcEl = document.getElementById('hud-nitro-arc');
+        if (nitroArcEl) nitroArcEl.style.strokeDashoffset = (84.82 * (1 - nitroPct / 100)).toFixed(2);
       }
 
       const driftBox = document.getElementById('hud-drift-box');
@@ -5110,6 +5119,7 @@
       const label = document.getElementById('cruise-state');
       label.textContent = enabled ? 'ON' : 'OFF';
       label.className = enabled ? 'text-emerald-300 font-semibold' : '';
+      document.getElementById('btn-cruise').setAttribute('aria-pressed', String(enabled));
     }
 
     function cycleCameraMode() {
@@ -5166,6 +5176,7 @@
     function startDriving() {
       if (document.getElementById('btn-start').dataset.retry) { location.reload(); return; }
       document.getElementById('welcome-modal').classList.add('hidden');
+      document.body.classList.remove('menu-active');
       if (!audio.enabled) {
         audio.toggle();
         document.getElementById('icon-audio-off').classList.add('hidden');
@@ -5223,6 +5234,16 @@
     function toggleSettingsModal(forceState) {
       const next = typeof forceState === 'boolean' ? forceState : settingsModal.classList.contains('hidden');
       settingsModal.classList.toggle('hidden', !next);
+      const welcomeModal = document.getElementById('welcome-modal');
+      const welcomeIsBackground = next && document.body.classList.contains('menu-active');
+      welcomeModal.inert = welcomeIsBackground;
+      welcomeModal.setAttribute('aria-hidden', String(welcomeIsBackground));
+      settingsModal.setAttribute('aria-hidden', String(!next));
+      if (next) {
+        document.getElementById('close-settings').focus();
+      } else if (document.body.classList.contains('menu-active')) {
+        document.getElementById('btn-welcome-settings').focus();
+      }
     }
 
     function togglePhotoMode(forceState) {
@@ -5237,6 +5258,9 @@
     }
 
     document.getElementById('btn-settings').addEventListener('click', () => toggleSettingsModal());
+    document.getElementById('btn-welcome-settings').addEventListener('click', () => {
+      document.getElementById('btn-settings').click();
+    });
     document.getElementById('close-settings').addEventListener('click', () => toggleSettingsModal(false));
     document.getElementById('btn-photomode').addEventListener('click', () => togglePhotoMode(true));
     document.getElementById('btn-exit-photomode').addEventListener('click', () => togglePhotoMode(false));
