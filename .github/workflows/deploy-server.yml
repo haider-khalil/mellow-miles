@@ -4,9 +4,8 @@ name: Deploy to server
 # Each deploy lands in releases/<commit>, then the `current` symlink is switched in one step,
 # so visitors never see a half-uploaded site and a bad deploy can be rolled back instantly
 # (see deploy/README.md).
+# Manual only: GitHub → Actions → "Deploy to server" → Run workflow (pick the branch to deploy)
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:

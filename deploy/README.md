@@ -1,8 +1,9 @@
 # Deploying Mellow Miles
 
-Every push to `main` builds the game and deploys it to the server
-([.github/workflows/deploy-server.yml](../.github/workflows/deploy-server.yml)).
-You can also run it by hand: GitHub → Actions → **Deploy to server** → *Run workflow*.
+Deploys run only when you start them
+([.github/workflows/deploy-server.yml](../.github/workflows/deploy-server.yml)):
+GitHub → Actions → **Deploy to server** → *Run workflow*, then pick the branch to deploy.
+Pushing code never deploys by itself.
 
 ## How a deploy works
 
