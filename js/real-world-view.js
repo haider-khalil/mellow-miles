@@ -90,7 +90,7 @@
     banner.className = 'fixed left-1/2 -translate-x-1/2 top-40 sm:top-32 z-20 pointer-events-none text-center transition-all duration-500 opacity-0 -translate-y-2';
     banner.innerHTML = `
       <div class="glass-pill rounded-2xl px-5 py-2.5 text-white shadow-xl border border-amber-300/25">
-        <div class="text-[10px] uppercase tracking-[0.2em] text-amber-300/90">Real street · Lahore</div>
+        <div class="text-[10px] uppercase tracking-[0.2em] text-amber-300/90">Real street · ${map.region === 'us' ? 'New York' : 'Lahore'}</div>
         <div id="location-banner-road" class="text-xl sm:text-2xl font-semibold tracking-tight leading-tight"></div>
         <div id="location-banner-near" class="text-xs text-white/70"></div>
       </div>`;

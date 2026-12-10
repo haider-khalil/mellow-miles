@@ -19,8 +19,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <!-- Non-blocking webfonts: the canvas game paints with system fallbacks first, then the
        typography upgrades once the font CSS arrives (used to be render-blocking). -->
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
-  <noscript><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Overpass:wght@400;600;800;900&family=Overpass+Mono:wght@500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Overpass:wght@400;600;800;900&family=Overpass+Mono:wght@500;600&display=swap" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="./css/ui-theme.css">
   <link rel="stylesheet" href="./css/aaa-ui.css">
   <style>
@@ -202,6 +202,7 @@
         <div class="route-popover-section">
           <span class="route-strip-label">WORLD &amp; SCENIC</span>
           <div class="route-popover-grid">
+            <button data-biome="nyc_times_square" class="biome-btn glass-btn text-sky-200 cursor-pointer">Times Square 3D</button>
             <button data-biome="tokyo_wangan" class="biome-btn glass-btn text-fuchsia-200 cursor-pointer">Tokyo Shuto</button>
             <button data-biome="dubai_szr" class="biome-btn glass-btn text-amber-300 cursor-pointer">Dubai SZR</button>
             <button data-biome="alpine" class="biome-btn glass-btn text-white/80 cursor-pointer">Swiss Alps</button>
@@ -870,65 +871,51 @@
   </div>
 
 
-  <!-- Welcome Intro Modal -->
-  <div id="welcome-modal" class="fixed inset-0 z-30 flex items-center justify-center p-4 transition-opacity duration-300" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
-    <div class="welcome-shell">
-      <section class="welcome-main">
-        <div class="welcome-brandline">
-          <span class="mm-hero-badge" aria-hidden="true">
-            <svg viewBox="0 0 32 32" fill="none" aria-hidden="true">
-              <path d="M7 25 14 7h4l7 18M10 19h12M14 12l-2 5m8-5 2 5M15.5 22h1" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-            </svg>
-          </span>
-          <span class="welcome-brand">MELLOW MILES <span>LAHORE · 01</span></span>
-        </div>
-        <div class="mm-eyebrow">A city made to be driven</div>
-        <h1 id="welcome-title" class="mm-title">Find your<br><span>own line.</span></h1>
-        <p class="welcome-description">
-          Take the wheel through Mall Road, Anarkali and the streets in between. A living Lahore, built for the long way home.
-        </p>
-        <div class="welcome-edition">
-          <span class="welcome-live-mark"></span>
-          <span>EARLY ACCESS</span>
-          <span class="welcome-edition-divider"></span>
-          <span>LAHORE · PAKISTAN</span>
-        </div>
-        <details class="welcome-credits">
-          <summary>About Mellow Miles <span aria-hidden="true">+</span></summary>
-          <p>Made for the streets of Lahore. Vehicle models by <a href="https://sketchfab.com/DanielZhabotinsky" target="_blank" rel="noopener">Daniel Zhabotinsky</a> and <a href="https://sketchfab.com/Nirmal.Justin" target="_blank" rel="noopener">Nirmal.Justin</a> (CC BY 4.0); map data by <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL).</p>
-        </details>
-      </section>
+  <!-- Start screen: a live drone tour of the real city (src/attract-mode.js) under a minimal title -->
+  <div id="attract-fade" aria-hidden="true"></div>
+  <div id="welcome-modal" role="dialog" aria-modal="true" aria-labelledby="welcome-title">
+    <div class="landing-top">
+      <span class="landing-wordmark">Mellow Miles</span>
+      <button id="btn-welcome-settings" class="landing-ghost" type="button">Settings</button>
+    </div>
 
-      <section class="welcome-side">
-        <div class="welcome-side-head">
-          <span class="welcome-side-label">YOUR DRIVE BEGINS HERE</span>
-          <span class="welcome-side-index">MM / 01</span>
-        </div>
-        <p class="hide-touch welcome-prompt">A little room to roam.</p>
-        <p class="hide-touch welcome-subprompt">Find the rhythm of the city. The rest is up to you.</p>
-        <div class="hide-touch mm-keys" role="group" aria-label="Keyboard controls">
-          <div class="mm-key"><span class="mm-key-label">Drive</span><span class="mm-key-bindings"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></div>
-          <div class="mm-key"><span class="mm-key-label">Hard stop</span><span class="mm-key-bindings"><kbd>SPACE</kbd></span></div>
-          <div class="mm-key"><span class="mm-key-label">Navigate</span><span class="mm-key-bindings"><kbd>J</kbd></span></div>
-          <div class="mm-key"><span class="mm-key-label">Deliveries</span><span class="mm-key-bindings"><kbd>K</kbd></span></div>
-          <div class="mm-key"><span class="mm-key-label">Boost · drift</span><span class="mm-key-bindings"><kbd>N</kbd><kbd>SHIFT</kbd></span></div>
-          <div class="mm-key"><span class="mm-key-label">Vehicle · map</span><span class="mm-key-bindings"><kbd>B</kbd><kbd>M</kbd></span></div>
-        </div>
-        <p class="touch-only welcome-touch-note">Use the on-screen steering, GAS and BRK controls to drive. Choose a destination with GPS, take a delivery, or explore the map.</p>
-        <div class="welcome-actions">
-          <button id="btn-start" disabled class="cursor-pointer disabled:cursor-wait flex items-center justify-center gap-2">
-            <span id="btn-start-spin" class="w-3.5 h-3.5 rounded-full border-2 border-slate-400 border-t-slate-900 animate-spin"></span>
-            <span id="btn-start-label">Loading Lahore…</span>
-            <span class="welcome-play-arrow" aria-hidden="true">↗</span>
-          </button>
-          <button id="btn-start-fictional" class="welcome-secondary">Explore City Network <span aria-hidden="true">→</span></button>
-          <button id="btn-welcome-settings" class="welcome-secondary">Garage &amp; drive setup <span aria-hidden="true">↗</span></button>
-        </div>
-        <div class="welcome-footer">
-          <span>DRIVE / WASD OR TOUCH <span>·</span> H FOR PHOTO MODE</span>
-          <a href="https://github.com/haider-khalil/mellow-miles/issues/new" target="_blank" rel="noopener">FEEDBACK ↗</a>
-        </div>
-      </section>
+    <section class="landing-hero">
+      <div class="landing-cities" role="group" aria-label="City">
+        <button type="button" class="landing-city" data-landing-city="lahore_centre">Lahore</button>
+        <button type="button" class="landing-city" data-landing-city="nyc_times_square">New York</button>
+      </div>
+      <p class="landing-eyebrow">Drive the real</p>
+      <h1 id="welcome-title" class="landing-title">Lahore</h1>
+      <p id="landing-lede" class="landing-lede">18,027 buildings from the real map, from Mall Road to the walled city. Pick a place and drive there.</p>
+      <div class="landing-actions">
+        <button id="btn-start" disabled type="button" class="landing-start">
+          <span id="btn-start-spin" class="landing-spin" aria-hidden="true"></span>
+          <span id="btn-start-label">Loading the city…</span>
+          <span class="landing-start-arrow" aria-hidden="true">→</span>
+        </button>
+        <details class="landing-more">
+          <summary>More drives</summary>
+          <div class="landing-more-list">
+            <button id="btn-start-fictional" type="button">City Network</button>
+            <button type="button" data-landing-drive="lahore_mallroad">Mall Road, 2 km</button>
+            <button type="button" data-landing-drive="tokyo_wangan">Tokyo expressway</button>
+            <button type="button" data-landing-drive="dubai_szr">Dubai, Sheikh Zayed Rd</button>
+            <button type="button" data-landing-drive="alpine">Swiss Alps</button>
+            <button type="button" data-landing-drive="sunset">California coast</button>
+          </div>
+        </details>
+      </div>
+      <p class="landing-keys hide-touch">Drive with <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> or the arrow keys</p>
+    </section>
+
+    <div id="attract-caption" class="landing-caption" aria-live="polite">
+      <span class="landing-caption-label"><span class="landing-live" aria-hidden="true"></span>Now passing</span>
+      <span class="landing-caption-place"><strong id="attract-place">—</strong><span id="attract-street" hidden></span></span>
+      <span id="attract-coords" class="landing-caption-coords"></span>
+      <details class="landing-credits">
+        <summary>Credits</summary>
+        <p>Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL); Lahore outlines also from <a href="https://overturemaps.org" target="_blank" rel="noopener">Overture Maps</a>. Vehicle models by <a href="https://sketchfab.com/DanielZhabotinsky" target="_blank" rel="noopener">Daniel Zhabotinsky</a> and <a href="https://sketchfab.com/Nirmal.Justin" target="_blank" rel="noopener">Nirmal.Justin</a> (CC BY 4.0). <a href="https://github.com/haider-khalil/mellow-miles/issues/new" target="_blank" rel="noopener">Send feedback</a></p>
+      </details>
     </div>
   </div>
 
@@ -990,7 +977,7 @@
   <!-- Screen-stack & modal focus-trap manager (game-ui-ux) -->
   <script>
     (function () {
-      var modalIds = ['welcome-modal', 'pause-modal', 'settings-modal', 'map3d-modal', 'worldmap-modal'];
+      var modalIds = ['pause-modal', 'settings-modal', 'map3d-modal', 'worldmap-modal'];
       var stack = [];
       var FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
 

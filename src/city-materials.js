@@ -151,9 +151,10 @@ function create({ world, renderer }) {
       await nextFrame();
       m.normalMap = upload(canvasTex(draw('normal', { wallNormal: img.nor }), false));
       await nextFrame();
+      // keeps the current glow: the windows stay lit while the sharper map swaps in
+      if (m.emissiveMap && m.emissiveMap !== FLAT_EMISSIVE) m.emissiveMap.dispose();
       m.emissiveMap = upload(canvasTex(draw('emissive'), true));
       m.emissive = new THREE.Color(0xffffff);
-      m.emissiveIntensity = 0;
       m.needsUpdate = true;
       await nextFrame();
     }
@@ -186,13 +187,17 @@ function create({ world, renderer }) {
     const wet = key === 'rain';
     cityRoad.color.copy(roadBase.color).setHex(wet ? 0x8a8a8a : 0xffffff);
     // shop boards light up at night (works before the texture upgrade finishes)
-    const signs = key === 'night' ? 0.85 : key === 'rain' || key === 'mist' ? 0.18 : 0;
+    const signs = key === 'night' ? 0.85 : key === 'golden' ? 0.3 : key === 'rain' || key === 'mist' ? 0.18 : 0;
     (M.glowMats || []).forEach(m => { m.emissiveIntensity = signs / Math.max(0.05, exposure); });
+    // Times Square screens are lit by day too, brighter at night
+    const screens = key === 'night' ? 1.0 : key === 'rain' || key === 'mist' ? 0.75 : 0.6;
+    (M.screenMats || []).forEach(m => { m.emissiveIntensity = screens / Math.max(0.05, exposure); });
+    // lit windows (the facades have a window map from the start, see road-generator)
+    const windows = key === 'night' ? 0.55 : key === 'golden' ? 0.2 : key === 'rain' || key === 'mist' ? 0.08 : 0;
+    M.facadeMats.forEach(m => { m.emissiveIntensity = windows / Math.max(0.05, exposure); });
     if (ready) {
       cityRoad.roughness = wet ? 0.38 : 1;
       M.mat.sidewalk.roughness = wet ? 0.55 : 1;
-      const windows = key === 'night' ? 0.55 : key === 'rain' || key === 'mist' ? 0.08 : 0;
-      M.facadeMats.forEach(m => { m.emissiveIntensity = windows / Math.max(0.05, exposure); });
     }
   }
 

@@ -7,6 +7,11 @@
 // --overture  extra building outlines from Overture Maps (GeoJSON from `overturemaps download
 //             --type=building`): Google Open Buildings and Microsoft ML footprints fill the many
 //             buildings OpenStreetMap does not have. OSM outlines win where both exist.
+// --maxlevels=N  cap on storeys read from building:levels / height (default 14)
+// --drive=right  traffic keeps right (the game flips lanes, junctions, roundabouts and kerbs)
+// --region=us    American building styles (glass towers by height, brick and stone mid-rise)
+//                instead of the Lahore landmark table and bazaar styles
+// --billboards=lat,lon,r  a district of big lit billboards (Times Square) within r metres
 // --tiles=N   split buildings and trees into N-metre tiles (assets/maps/<key>/<i>_<j>.json) that the
 //             game streams in around the car; roads, places, parks and water stay in the main file.
 //
@@ -29,6 +34,9 @@ if (!inPath || !outPath) {
   process.exit(1);
 }
 const TILE = flags.tiles ? Math.max(250, +flags.tiles || 1000) : 0;
+// tallest storey count kept from OSM tags (Lahore: 14; Manhattan towers need far more)
+const MAX_LEVELS = Math.max(1, +flags.maxlevels || 14);
+const REGION = flags.region || 'pk';
 
 const osm = parseOsm(inPath);
 const B = osm.bounds;
@@ -814,7 +822,38 @@ const LANDMARKS = [
   [/plaza|centre|center|market|mansion|building|bank|بینک/i, { s: 'plaza', l: 4 }],
   [/station|portal/i, { s: 'station', l: 1 }]
 ];
+// American city blocks: style from the building's height and use. Glass towers above 15 storeys,
+// a deterministic mix of brick, cream stone and commercial plaza below, churches with a spire.
+let usPick = 0x9e3779b9;
+function pickUS(list) {
+  usPick = (Math.imul(usPick ^ (usPick >>> 15), 0x2c1b3c6d) + 0x6d2b79f5) >>> 0;
+  return list[usPick % list.length];
+}
+function classifyUS(tags) {
+  const b = tags.building || 'yes';
+  const h = parseFloat(tags.height) || 0;
+  const lv = +tags['building:levels'] || (h ? Math.max(1, Math.round(h / 3.6)) : 0);
+  const out = {};
+  const christian = tags.amenity === 'place_of_worship' && tags.religion === 'christian';
+  if (b === 'church' || b === 'cathedral' || b === 'chapel' || christian) {
+    // a church's height tag is its spire; the nave is a few tall storeys
+    Object.assign(out, { s: 'church', l: Math.min(lv || 3, 6), f: 'spire' });
+  } else if (b === 'roof') {
+    Object.assign(out, { s: 'canopy', l: 1 });
+  } else {
+    const L = lv || (/^(house|detached|terrace)$/.test(b) ? 3 : 5);
+    if (L >= 16) out.s = 'modern';
+    else if (/^(apartments|residential|house|detached|terrace|dormitory)$/.test(b)) out.s = L >= 7 ? pickUS(['brick', 'cream', 'brick']) : 'brick';
+    else if (/^(commercial|retail|office|hotel)$/.test(b)) out.s = L >= 7 ? pickUS(['plaza', 'cream', 'modern']) : 'plaza';
+    else out.s = pickUS(['brick', 'cream', 'plaza']);
+    if (lv) out.l = Math.min(MAX_LEVELS, lv);
+  }
+  const disp = displayName(tags['name:en'] || tags.name || '');
+  if (disp) out.n = disp;
+  return out;
+}
 function classify(tags) {
+  if (REGION === 'us') return classifyUS(tags);
   const raw = tags.name || '', disp = displayName(raw);
   let out = null;
   for (const [re, v] of LANDMARKS) if (re.test(disp) || re.test(raw)) { out = { ...v }; break; }
@@ -832,7 +871,7 @@ function classify(tags) {
     else out = {};
   }
   const lv = +tags['building:levels'] || (tags.height ? Math.max(1, Math.round(parseFloat(tags.height) / 3.6)) : 0);
-  if (lv) out.l = Math.min(14, lv);
+  if (lv) out.l = Math.min(MAX_LEVELS, lv);
   if (!out.s && /^(brick|bricks)$/.test(tags['building:material'] || '')) out.s = 'brick';
   if (disp) out.n = disp;
   return out;
@@ -905,7 +944,7 @@ function pushFootprint(outer, holes, tags) {
   if (area < 20) return;
   const cx = outer.reduce((a, p) => a + p[0], 0) / outer.length, cz = outer.reduce((a, p) => a + p[1], 0) / outer.length;
   if (!inClip(cx, cz, 20)) return;
-  const fp = { p: flat(outer), ...classify(contextTags(outer, tags)) };
+  const fp = { p: flat(outer), ...classify(REGION === 'us' ? tags : contextTags(outer, tags)) };
   const hs = holes.filter(h => h && polyArea(h) > 12).map(flat);
   if (hs.length) fp.h = hs;
   footprints.push(fp);
@@ -1055,6 +1094,27 @@ for (const w of osm.ways.values()) {
   const wt = poiWeight(w.tags);
   if (wt) { const [x, z] = centroidOf(w); addPoi(w.tags['name:en'] || w.tags.name, x, z, wt); }
 }
+// --landmarks="A|B|C": named places that lead the list, in this order (a node, way or multipolygon
+// with that name, name:en, alt_name, official_name or short_name; a way or relation counts at the centre of its outline)
+if (flags.landmarks) {
+  const wanted = flags.landmarks.split('|').map(s => s.trim()).filter(Boolean);
+  const norm = s => s.toLowerCase().replace(/[‘’]/g, "'");
+  const nameOf = t => [t['name:en'], t.name, t.alt_name, t.official_name, t.short_name].filter(Boolean).map(norm);
+  const ptsOfWay = id => { const w = osm.ways.get(id); return w ? w.refs.map(nodeXZ).filter(Boolean) : []; };
+  const centre = pts => pts.length ? [pts.reduce((a, p) => a + p[0], 0) / pts.length, pts.reduce((a, p) => a + p[1], 0) / pts.length] : null;
+  wanted.forEach((label, k) => {
+    const key = norm(label);
+    let at = null;
+    for (const w of osm.ways.values()) if (nameOf(w.tags).includes(key)) { at = centre(w.refs.map(nodeXZ).filter(Boolean)); if (w.tags.building || w.tags.leisure || w.tags.place) break; }
+    if (!at) for (const r of osm.relations.values()) if (nameOf(r.tags).includes(key)) { at = centre(r.members.filter(m => m.type === 'way' && m.role !== 'inner').flatMap(m => ptsOfWay(m.ref))); if (at) break; }
+    if (!at) for (const n of osm.nodes.values()) if (nameOf(n.tags).includes(key)) { at = P.toXZ(n.lat, n.lon); break; }
+    if (!at) { console.warn(`landmark not found: ${label}`); return; }
+    // drop a weaker entry of the same name so the landmark keeps its rank
+    const dup = pois.findIndex(p => p.name.toLowerCase() === key);
+    if (dup >= 0) { pois.splice(dup, 1); seenPoi.delete(key); }
+    addPoi(label, at[0], at[1], 100 - k);
+  });
+}
 pois.sort((a, b) => b.w - a.w);
 // Snap each place onto the nearest kept road (the game looks only a few dozen metres around a POI)
 const edgePolys = gEdges.map(e => { const a = gNodes.get(e.from), b = gNodes.get(e.to); const pts = [[a.x, a.z], ...e.via, [b.x, b.z]]; return { pts, S: withS(pts) }; });
@@ -1068,9 +1128,22 @@ for (const p of pois) {
   if (POIS.length >= 28) break;
 }
 
-// Spawn: middle of the longest Mall Road edge, facing along it
+// Spawn: --spawn=lat,lon puts the car on the road nearest that point, facing along it; otherwise the
+// middle of the longest Mall Road edge
 let spawn = { x: 0, z: 0, yaw: 0 };
-{
+if (flags.spawn) {
+  const [slat, slon] = flags.spawn.split(',').map(Number);
+  const [sx, sz] = P.toXZ(slat, slon);
+  let best = null;
+  for (const e of gEdges) {
+    const a = gNodes.get(e.from), b = gNodes.get(e.to);
+    const pts = [[a.x, a.z], ...e.via, [b.x, b.z]];
+    const pr = projectOnPoly(pts, withS(pts), sx, sz);
+    if (!best || pr.d < best.pr.d) best = { pr, pts };
+  }
+  const [tx, tz] = tangentAt(best.pts, best.pr.i);
+  spawn = { x: r1(best.pr.x), z: r1(best.pr.z), yaw: Math.round(Math.atan2(-tx, -tz) * 1000) / 1000 };
+} else {
   const cand = gEdges.filter(e => /mall road/.test(e.key)).sort((a, b) => edgeLen(b) - edgeLen(a))[0] || gEdges.sort((a, b) => edgeLen(b) - edgeLen(a))[0];
   const a = gNodes.get(cand.from), b = gNodes.get(cand.to);
   const pts = [[a.x, a.z], ...cand.via, [b.x, b.z]];
@@ -1101,6 +1174,13 @@ const map = {
   footprints,
   trees
 };
+if (flags.drive === 'right') map.driveSide = 'right';
+if (REGION !== 'pk') map.region = REGION;
+if (flags.billboards) {
+  const [blat, blon, br] = flags.billboards.split(',').map(Number);
+  const [bx, bz] = P.toXZ(blat, blon);
+  map.billboards = { x: r1(bx), z: r1(bz), r: br || 150 };
+}
 if (TILE) {
   // Buildings and trees go to tiles by centroid. Tile (i, j) covers
   // x in [x0 + i*size, x0 + (i+1)*size), z likewise; `tiles.items` lists the non-empty ones.

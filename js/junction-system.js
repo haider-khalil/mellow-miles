@@ -1,6 +1,6 @@
 /*
  * Mellow Miles — Junction rules: turn classification, permitted movements, lane
- * discipline (left-hand traffic), right-of-way and connector paths through junctions,
+ * discipline (left- or right-hand traffic, City.side()), right-of-way and connector paths through junctions,
  * U-turn openings and roundabouts.
  */
 (function (global) {
@@ -31,11 +31,15 @@
     return exits;
   }
 
-  // Left-hand traffic lane discipline: lane 0 is the median-side (right) lane.
+  // Lane discipline: lane 0 is the median-side lane. The far turn (across the oncoming traffic: right
+  // when driving on the left, left when driving on the right) and U-turns leave from lane 0; the near
+  // turn from the kerb lane.
+  const farTurn = () => (City.driveRight ? 'left' : 'right');
+  const nearTurn = () => (City.driveRight ? 'right' : 'left');
   function lanesForTurn(lanes, turn) {
     if (lanes.length <= 1) return lanes;
-    if (turn === 'right' || turn === 'uturn') return [lanes[0]];
-    if (turn === 'left') return [lanes[lanes.length - 1]];
+    if (turn === farTurn() || turn === 'uturn') return [lanes[0]];
+    if (turn === nearTurn()) return [lanes[lanes.length - 1]];
     return lanes;
   }
 
@@ -46,9 +50,9 @@
     if (laneCount <= 1) return turns;
     const res = new Set();
     if (lane.index === 0) {
-      ['straight', 'right', 'uturn'].forEach(t => turns.has(t) && res.add(t));
+      ['straight', farTurn(), 'uturn'].forEach(t => turns.has(t) && res.add(t));
     } else if (lane.index === laneCount - 1) {
-      ['straight', 'left'].forEach(t => turns.has(t) && res.add(t));
+      ['straight', nearTurn()].forEach(t => turns.has(t) && res.add(t));
     } else if (turns.has('straight')) {
       res.add('straight');
     }
@@ -171,22 +175,23 @@
   }
 
   // Left-hand traffic circulates clockwise (seen from above with north up), i.e.
-  // with increasing atan2(z, x) angle in world coordinates.
+  // with increasing atan2(z, x) angle in world coordinates; right-hand traffic the other way.
   function roundaboutPath(node, p0, h0, p1, h1) {
     const cx = node.x, cz = node.z;
+    const sd = City.side ? City.side() : 1;
     const Rl = (node.rIn + node.rOut) / 2 + 0.6;
     const phi0 = Math.atan2(p0.z - cz, p0.x - cx);
     const phi1 = Math.atan2(p1.z - cz, p1.x - cx);
-    const a = phi0 + 0.42;
-    let b = phi1 - 0.42;
-    while (b < a + 0.2) b += Math.PI * 2;
+    const a = phi0 + 0.42 * sd;
+    let b = phi1 - 0.42 * sd;
+    while ((b - a) * sd < 0.2) b += Math.PI * 2 * sd;
     const ringPt = phi => ({ x: cx + Math.cos(phi) * Rl, y: 0.04, z: cz + Math.sin(phi) * Rl });
-    const ringTan = phi => ({ x: -Math.sin(phi), z: Math.cos(phi) });
+    const ringTan = phi => ({ x: -Math.sin(phi) * sd, z: Math.cos(phi) * sd });
     const A = ringPt(a), tA = ringTan(a);
     const B = ringPt(b), tB = ringTan(b);
     const k = 4.5;
     const entry = cubic(p0, { x: p0.x + h0.x * k, y: p0.y, z: p0.z + h0.z * k }, { x: A.x - tA.x * k, y: A.y, z: A.z - tA.z * k }, A, 8);
-    const arcSteps = Math.max(3, Math.ceil(((b - a) * Rl) / 1.5));
+    const arcSteps = Math.max(3, Math.ceil((Math.abs(b - a) * Rl) / 1.5));
     const arc = [];
     for (let i = 1; i < arcSteps; i++) arc.push(ringPt(a + ((b - a) * i) / arcSteps));
     const exit = cubic(B, { x: B.x + tB.x * k, y: B.y, z: B.z + tB.z * k }, { x: p1.x - h1.x * k, y: p1.y, z: p1.z - h1.z * k }, p1, 8);
@@ -205,8 +210,9 @@
   function roundaboutExitNumber(node, inArm, outArm) {
     const n = node.arms.length;
     let count = 0;
+    const step = City.driveRight ? -1 : 1;   // arms in circulation order
     for (let k = 1; k <= n; k++) {
-      const arm = node.arms[(inArm.index + k) % n];
+      const arm = node.arms[(((inArm.index + step * k) % n) + n) % n];
       if (arm.edge.lanes[arm.outgoingDir] && arm.edge.lanes[arm.outgoingDir].length) count++;
       if (arm === outArm) return count;
     }

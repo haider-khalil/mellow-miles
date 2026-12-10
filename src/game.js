@@ -534,6 +534,33 @@
         defaultWeather: 'golden',
         landmarks: []
       },
+      // 4 × 4 km of Midtown Manhattan around Times Square (OSM, real heights), 1 km tiles in
+      // assets/maps/times-square/; the map file sets right-hand traffic and the billboard district
+      nyc_times_square: {
+        country: 'USA',
+        city: 'New York',
+        lat: 40.758,
+        lon: -73.9855,
+        name: 'New York: Times Square 3D',
+        lahoreType: 'city',
+        cityMap: 'times-square',
+        roadWidth: 14,
+        shoulderWidth: 18,
+        roadColor: 0x2f3237,
+        shoulderColor: 0x8a8d91,
+        lineColor: 0xf8fafc,
+        edgeLineColor: 0xfacc15,
+        groundColor: 0x7d7f80,
+        groundAltColor: 0x75787a,
+        mountainColor: 0x5b6066,
+        snowCapColor: 0xe7e5e4,
+        treeTrunk: 0x4a3a2a,
+        treeFoliage: [0x4f7f35, 0x3f6f2f, 0x5c8a3a],
+        treeType: 'banyan',
+        waterEnabled: false,
+        defaultWeather: 'golden',
+        landmarks: []
+      },
       lahore_androon: {
         country: 'Pakistan',
         city: 'Lahore',
@@ -4377,6 +4404,20 @@
         camera.lookAt(state.x, state.y + 1.2, state.z);
       }
 
+      // Start Driving from the landing tour: the camera descends from the sky to the chase view
+      if (introSwoop) {
+        introSwoop.t += dt / introSwoop.dur;
+        const k = Math.min(1, introSwoop.t);
+        const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
+        // the drive camera's own look point, 20 m along its view direction
+        camera.getWorldDirection(swoopLook).multiplyScalar(20).add(camera.position);
+        swoopLook.lerp(introSwoop.fromLook, 1 - e);
+        swoopPos.copy(introSwoop.from).lerp(camera.position, e);
+        camera.position.copy(swoopPos);
+        camera.lookAt(swoopLook);
+        if (k >= 1) introSwoop = null;
+      }
+
       if (renderFx) {
         renderFx.follow(state.x - Math.sin(state.yaw) * 18, state.y, state.z - Math.cos(state.yaw) * 18);
       } else {
@@ -5062,13 +5103,15 @@
       activeTrafficSignalZ = null;
       orangeTrainGroup.visible = false;
       const player = cityPlayer();
+      const focus = attract && attract.active ? attract.focus() : null;
+      const trafficAnchor = focus ? Object.assign({}, player, { x: focus.x, z: focus.z, speed: 0 }) : player;
       cityLodTimer -= dt;
-      if (cityLodTimer <= 0 && cityWorld.updateLod) {
+      if (cityLodTimer <= 0 && cityWorld.updateLod && !focus) {
         cityLodTimer = 0.25;
         cityWorld.updateLod(camera.position.x, camera.position.z);
       }
       cityWorld.signals.update(dt);
-      cityTraffic.update(dt, player, {
+      cityTraffic.update(dt, trafficAnchor, {
         enabled: settings.trafficEnabled,
         density: settings.trafficDensity,
         initial: cityInitialTraffic
@@ -5496,8 +5539,80 @@
     if (document.readyState === 'complete') schedulePrefetch();
     else window.addEventListener('load', schedulePrefetch, { once: true });
 
+    // ---- Landing tour (src/attract-mode.js): a drone flight over the real city behind the start screen
+    let attract = null;
+    let introSwoop = null;
+    const swoopPos = new THREE.Vector3(), swoopLook = new THREE.Vector3();
+    const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const fmtCoord = (v, pos, neg) => `${Math.abs(v).toFixed(4)}° ${v >= 0 ? pos : neg}`;
+    function startAttract() {
+      if (!window.MellowAttract || !isCityMode() || !cityWorld.map || !realWorld) return;
+      if (!document.body.classList.contains('menu-active')) return;
+      if (!attract) {
+        attract = window.MellowAttract.create({
+          camera,
+          world: cityWorld,
+          renderFx,
+          realWorld,
+          reducedMotion,
+          fadeEl: document.getElementById('attract-fade'),
+          onCaption: c => {
+            const place = document.getElementById('attract-place');
+            const street = document.getElementById('attract-street');
+            const caption = document.getElementById('attract-caption');
+            if (!place) return;
+            place.textContent = c.name;
+            street.textContent = c.street;
+            street.hidden = !c.street;
+            caption.classList.remove('is-new');
+            void caption.offsetWidth;   // restart the caption's entrance
+            caption.classList.add('is-new');
+          },
+          onCoords: ([lat, lon]) => {
+            const el = document.getElementById('attract-coords');
+            if (el) el.textContent = `${fmtCoord(lat, 'N', 'S')}   ${fmtCoord(lon, 'E', 'W')}`;
+          }
+        });
+      }
+      document.body.classList.add('attract-on');
+      if (realWorld.boards) realWorld.boards.visible = false;   // the caption names the place; no floating tags
+      cityInitialTraffic = true;   // seed traffic around the first landmark
+      attract.start();
+    }
+    function stopAttractIntoDrive() {
+      if (!attract || !attract.active) return false;
+      attract.setFade(true);
+      attract.stop();
+      document.body.classList.remove('attract-on');
+      if (realWorld && realWorld.boards) realWorld.boards.visible = true;
+      cityInitialTraffic = true;   // traffic comes back to the car
+      state.camSnap = true;
+      // let the streets around the car build behind the fade, then descend to the car
+      const t0 = performance.now();
+      const wait = () => {
+        const st = cityWorld && cityWorld.tileStats ? cityWorld.tileStats() : null;
+        const elapsed = performance.now() - t0;
+        if (!st || (st.building === null && elapsed > 450) || elapsed > 2500) {
+          // start high above and behind the car, looking down at it
+          const back = 120, up = 75;
+          introSwoop = reducedMotion ? null : {
+            t: 0,
+            dur: 2.8,
+            from: new THREE.Vector3(state.x + Math.sin(state.yaw) * back, state.y + up, state.z + Math.cos(state.yaw) * back),
+            fromLook: new THREE.Vector3(state.x - Math.sin(state.yaw) * 30, state.y, state.z - Math.cos(state.yaw) * 30)
+          };
+          attract.setFade(false);
+        } else {
+          requestAnimationFrame(wait);
+        }
+      };
+      setTimeout(wait, 380);
+      return true;
+    }
+
     function startDriving() {
       if (document.getElementById('btn-start').dataset.retry) { location.reload(); return; }
+      stopAttractIntoDrive();
       setPaused(false);
       const welcome = document.getElementById('welcome-modal');
       welcome.classList.add('hidden');
@@ -5517,6 +5632,35 @@
       startDriving();
       applyBiome('lahore_city');
     });
+    // Start screen: the city switch reloads into the other city's tour; "More drives" starts a route
+    const LANDING_CITIES = {
+      lahore_centre: { title: 'Lahore', lede: '18,027 buildings from the real map, from Mall Road to the walled city. Pick a place and drive there.' },
+      nyc_times_square: { title: 'New York', lede: '10,075 buildings at their real heights, from Times Square to the Empire State Building. Traffic keeps right.' }
+    };
+    function syncLandingCity() {
+      const info = LANDING_CITIES[currentBiomeKey];
+      document.querySelectorAll('[data-landing-city]').forEach(btn => {
+        btn.setAttribute('aria-pressed', String(btn.dataset.landingCity === currentBiomeKey));
+      });
+      document.getElementById('welcome-title').textContent = info ? info.title : BIOMES[currentBiomeKey].city || 'Mellow Miles';
+      document.getElementById('landing-lede').textContent = info ? info.lede : BIOMES[currentBiomeKey].name;
+    }
+    document.querySelectorAll('[data-landing-city]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const key = btn.dataset.landingCity;
+        if (key === currentBiomeKey) return;
+        try { sessionStorage.setItem('mellowMilesRoute', key); } catch (e) { /* private mode */ }
+        if (attract) attract.setFade(true);
+        setTimeout(() => location.reload(), 320);
+      });
+    });
+    document.querySelectorAll('[data-landing-drive]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        delete document.getElementById('btn-start').dataset.retry;
+        startDriving();
+        applyBiome(btn.dataset.landingDrive);
+      });
+    });
     document.getElementById('btn-pause').addEventListener('click', () => {
       if (!userPaused && !hasVisibleUiModal() && !document.body.classList.contains('menu-active')) setPaused(true);
     });
@@ -5532,6 +5676,7 @@
       welcome.inert = false;
       welcome.setAttribute('aria-hidden', 'false');
       document.body.classList.add('menu-active');
+      startAttract();
     });
 
     document.getElementById('btn-audio').addEventListener('click', () => {
@@ -5577,6 +5722,7 @@
     const settingsModal = document.getElementById('settings-modal');
     function toggleSettingsModal(forceState) {
       const next = typeof forceState === 'boolean' ? forceState : settingsModal.classList.contains('hidden');
+      const wasOpen = !settingsModal.classList.contains('hidden');
       settingsModal.classList.toggle('hidden', !next);
       const welcomeModal = document.getElementById('welcome-modal');
       const welcomeIsBackground = next && document.body.classList.contains('menu-active');
@@ -5585,7 +5731,7 @@
       settingsModal.setAttribute('aria-hidden', String(!next));
       if (next) {
         document.getElementById('close-settings').focus();
-      } else if (document.body.classList.contains('menu-active')) {
+      } else if (wasOpen && document.body.classList.contains('menu-active')) {
         document.getElementById('btn-welcome-settings').focus();
       }
     }
@@ -5900,6 +6046,7 @@
       window.addEventListener('pointerdown', firstInput, true);
     }
     applyBiome(startRoute);
+    syncLandingCity();
 
     // First-load indicator: the Start button stays disabled until the chosen streets are built
     // (the real-map routes fetch their map JSON first), then the loading pill disappears.
@@ -5920,7 +6067,7 @@
       const btn = document.getElementById('btn-start');
       btn.disabled = false;
       document.getElementById('btn-start-spin')?.classList.add('hidden');
-      document.getElementById('btn-start-label').textContent = failed ? "Couldn't load the map: tap to retry" : 'Start Driving';
+      document.getElementById('btn-start-label').textContent = failed ? "Couldn't load the map: tap to retry" : 'Start driving';
       if (failed) {
         btn.dataset.retry = '1';
         document.getElementById('boot-loader-text').textContent = "Couldn't load the map. Check your connection and retry.";
@@ -5928,6 +6075,7 @@
         document.getElementById('welcome-modal').classList.remove('hidden');
       } else {
         document.getElementById('boot-loader')?.classList.add('hidden');
+        startAttract();
       }
       // Nothing heavy is started here: the photographic upgrade and real models now begin only
       // after Start Driving, so this click can never queue behind a shader/texture stall.
@@ -5971,6 +6119,7 @@
       render3DMapFrame();
       renderWorldGlobeFrame(rawDt);
 
+      if (attract && attract.active) attract.update(rawDt);
       if (trafficModels) trafficModels.sync({ headlights: headSpotL.intensity > 0, exposure: renderer.toneMappingExposure });
       if (renderFx) renderFx.render(rawDt);
       else renderer.render(scene, camera);

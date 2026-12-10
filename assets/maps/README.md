@@ -90,3 +90,49 @@ database under the ODbL, and the attribution is stored in the map's `attribution
    ```
 
 The `.osm` and `.geojson` downloads are git-ignored.
+
+# Times Square, New York (tiled)
+
+`times-square.json` covers about 4 × 4 km of Midtown Manhattan centred on Times Square (box
+`-74.0093,40.7400` to `-73.9617,40.7760`): from Chelsea and the Flatiron Building up to Columbus
+Circle and the south end of Central Park, and from the Hudson piers to the United Nations.
+Buildings and trees are in 1 km tiles in `times-square/<i>_<j>.json`, like Central Lahore.
+
+- **Buildings:** 10,075 outlines from OpenStreetMap. 92% have a real `height` (from New York City's
+  building data), so towers keep their real storey count, up to 110 (`--maxlevels=140`).
+- **Roads:** 1,194 edges, nearly all one-way, as in the real grid. The car starts on 7th Avenue at
+  Times Square (`--spawn`).
+- **Places:** 21 landmarks lead the list (`--landmarks`), then the converter's own picks.
+- **Game settings in the file:** `driveSide: "right"` (`--drive=right`) makes the game keep right:
+  lanes, turn lanes, the Columbus Circle roundabout, kerbs and road signs all flip.
+  `region: "us"` (`--region=us`) picks American styles (glass towers above 15 storeys, brick and
+  stone below), English shop signs, rooftop water towers and yellow cabs. `billboards`
+  (`--billboards`) is the 140 m Times Square district of lit screens, all invented adverts.
+- **Not yet:** the Hudson River and Central Park's lawns are large multipolygons that the converter
+  does not build yet, so they show as plain ground.
+
+## Licence
+
+Map data © OpenStreetMap contributors (ODbL). The files are a derived database under the ODbL.
+
+## Rebuilding
+
+The public Overpass servers were unavailable, so this map is cut from a Geofabrik extract:
+
+1. Download the New York State extract (about 500 MB, kept outside the repo):
+
+   ```sh
+   curl -L -o new-york-latest.osm.pbf https://download.geofabrik.de/north-america/us/new-york-latest.osm.pbf
+   ```
+
+2. Cut the box into OSM XML (`pip install osmium`; takes about 10 minutes):
+
+   ```sh
+   python tools/osm/clip-pbf.py new-york-latest.osm.pbf tools/osm/times-square.osm --bbox=-74.0093,40.7400,-73.9617,40.7760
+   ```
+
+3. Convert and tile:
+
+   ```sh
+   node --max-old-space-size=8192 tools/osm/osm-to-map.mjs tools/osm/times-square.osm assets/maps/times-square.json "Times Square, New York" --tiles=1000 --maxlevels=140 --drive=right --region=us --billboards=40.7577,-73.9857,140 --spawn=40.7580,-73.9855 --landmarks="Times Square|Empire State Building|Bryant Park|Grand Central Terminal|Rockefeller Center|Chrysler Building|New York Public Library|Radio City Music Hall|Carnegie Hall|Madison Square Garden|Herald Square|Columbus Circle|Saint Patrick's Cathedral|Museum of Modern Art|United Nations Headquarters|Port Authority Bus Terminal|Hudson Yards|Vessel|Jacob K. Javits Convention Center|Flatiron Building|Penn Station"
+   ```

@@ -32,6 +32,12 @@
       scene.add(mesh);
       pool.push({ src: null, mesh, wheels, type: base.type, clone: true });
     }
+    // New York: rickshaws become yellow cabs (a sedan model with taxi paint)
+    if (world.map && world.map.region === 'us') {
+      pool.forEach(v => {
+        if (v.type === 'rickshaw' || v.type === 'qingqi') { v.type = 'sedan'; v.paint = 0xf2b705; }
+      });
+    }
     pool.forEach((v, i) => {
       const prof = profiles[v.type];
       Object.assign(v, {
@@ -187,7 +193,7 @@
             const ring = o.seg.ring;
             if (o.s < ring.s0 - 2 || o.s > ring.s1) continue;
             const phi = Math.atan2(o.z - node.z, o.x - node.x);
-            const d = Math.atan2(Math.sin(entryPhi - phi), Math.cos(entryPhi - phi));
+            const d = City.side() * Math.atan2(Math.sin(entryPhi - phi), Math.cos(entryPhi - phi));
             if (d > -0.15 && d < 1.35) return false;
           }
         }
@@ -195,7 +201,7 @@
           const pd = Math.hypot(player.x - node.x, player.z - node.z);
           if (pd < node.rOut + 1.5 && pd > node.rIn - 1) {
             const phi = Math.atan2(player.z - node.z, player.x - node.x);
-            const d = Math.atan2(Math.sin(entryPhi - phi), Math.cos(entryPhi - phi));
+            const d = City.side() * Math.atan2(Math.sin(entryPhi - phi), Math.cos(entryPhi - phi));
             if (d > -0.25 && d < 1.5) return false;
           }
         }

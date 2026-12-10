@@ -36,9 +36,9 @@ const LOOKS = {
     sunIntensity: 12, hemi: 0, env: 0.32, exposure: 0.36, fog: 0.0012, fogScale: 0.8, ground: 0x4a4038
   },
   golden: {
-    sun: [0.55, 0.09, -0.83], turbidity: 9, rayleigh: 2.6, mie: 0.005, mieG: 0.76,
-    clouds: 0.3, cloudDensity: 0.5, sunDisc: 1,
-    sunIntensity: 6, hemi: 0, env: 0.8, exposure: 0.9, fog: 0.0016, ground: 0x4a3426
+    sun: [0.6, 0.2, -0.78], turbidity: 8, rayleigh: 2.2, mie: 0.005, mieG: 0.84,
+    clouds: 0.25, cloudDensity: 0.45, sunDisc: 1,
+    sunIntensity: 9, hemi: 0, env: 0.55, exposure: 0.85, fog: 0.001, ground: 0x4a3426
   },
   mist: {
     sun: [0.3, 0.5, -0.8], turbidity: 18, rayleigh: 0.7, mie: 0.02, mieG: 0.75,

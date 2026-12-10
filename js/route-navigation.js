@@ -51,7 +51,9 @@
         if (!J.UTURN_NODE_TYPES.has(node.type)) return null;
         return { cost: node.type === 'uturn' ? 28 : 40, turn: 'uturn' };
       }
-      let cost = turn === 'straight' ? 0 : turn === 'left' ? 4 : turn === 'right' ? 10 : 30;
+      // the near turn is cheap; the far turn crosses oncoming traffic (right when driving on the left)
+      const near = City.driveRight ? 'right' : 'left';
+      let cost = turn === 'straight' ? 0 : turn === near ? 4 : turn === 'left' || turn === 'right' ? 10 : 30;
       if (node.type === 'signal') cost += 22;
       if (node.type === 'roundabout') cost += 8;
       if (arcIn.toArm.priority === 'minor' || arcIn.toArm.priority === 'stop') cost += 6;

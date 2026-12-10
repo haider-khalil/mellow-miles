@@ -55,7 +55,9 @@
     const poleGeo = new THREE.CylinderGeometry(0.09, 0.12, 4.0, 8);
     const housingGeo = new THREE.BoxGeometry(0.44, 1.12, 0.34);
     const backGeo = new THREE.BoxGeometry(0.66, 1.34, 0.04);
-    const bulbGeo = new THREE.SphereGeometry(0.125, 12, 8);
+    // a shallow lens facing the traffic (+z): 40 triangles instead of a 192-triangle sphere; Midtown
+    // alone has about 6,000 bulbs
+    const bulbGeo = new THREE.SphereGeometry(0.125, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2).rotateX(Math.PI / 2);
     const stripeGeo = new THREE.CylinderGeometry(0.125, 0.125, 0.35, 8);
 
     network.nodes.forEach(node => {

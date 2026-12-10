@@ -20,5 +20,6 @@ import './render-pipeline.js';
 import './vehicle-models.js';
 import './traffic-models.js';
 import './city-materials.js';
+import './attract-mode.js';
 import './game.js';
 import './ui-manager.js';

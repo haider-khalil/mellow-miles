@@ -196,7 +196,7 @@ function create({ scene, camera }) {
     if (!keys) return;
     bound.add(entry.mesh);
     const key = keys[index % keys.length];
-    const binding = { proxy: entry.mesh, wheels: entry.wheels, key, paint: PAINTS[(index * 5 + 3) % PAINTS.length], entry };
+    const binding = { proxy: entry.mesh, wheels: entry.wheels, key, paint: entry.paint != null ? entry.paint : PAINTS[(index * 5 + 3) % PAINTS.length], entry };
     bindings.push(binding);
     if (entry.type === 'bus' || entry.type === 'motorcycle') {
       entry.mesh.traverse(o => { if (o.isMesh) o.visible = false; });

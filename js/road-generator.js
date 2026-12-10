@@ -290,6 +290,7 @@
     }
   }
 
+  const SHOP_NAMES_US = ['DELI & GROCERY', 'PIZZA', 'PHARMACY', 'BAGELS', 'NAIL SALON', 'DRY CLEANERS', 'COFFEE', 'WINE & LIQUORS', 'SHOE REPAIR', 'HARDWARE', 'DINER', 'BOOKS', 'ELECTRONICS', 'OPTICAL', 'BARBER SHOP', 'SOUVENIRS'];
   const SHOP_NAMES = ['CHAI KHANA', 'TAILORS', 'MOBILE ZONE', 'KARYANA STORE', 'PHARMACY', 'SWEETS & BAKERS', 'NIHARI HOUSE', 'JEWELLERS', 'BOOK DEPOT', 'CLOTH HOUSE', 'TIKKA CORNER', 'ELECTRONICS', 'PAAN SHOP', 'SHOE MART', 'PHOTO STUDIO', 'GENERAL STORE'];
   const SIGN_COLORS = ['#b91c1c', '#15803d', '#1d4ed8', '#a16207', '#7e22ce', '#0f766e', '#c2410c', '#be123c'];
 
@@ -313,7 +314,25 @@
     ['NEW HOUSING SCHEME', 'BOOK YOUR PLOT TODAY', '#166534', '#dcfce7'], ['MOBILE PACKAGES', 'MORE DATA, LESS PRICE', '#6d28d9', '#ede9fe'],
     ['SCHOOL ADMISSIONS', 'OPEN NOW', '#b45309', '#fffbeb'], ['FAST INTERNET', 'FIBRE FOR YOUR HOME', '#0e7490', '#ecfeff']
   ];
-  function drawSignAtlas(ctx, w, h) {
+  // American shop fronts and adverts (region 'us'): invented names and generic trades only
+  const SHOP_BOARDS_US = [
+    ['DELI & GROCERY', 'OPEN 24 HOURS'], ['PIZZA BY THE SLICE', 'SINCE 1961'], ['PHARMACY', 'PRESCRIPTIONS'],
+    ['BAGEL CORNER', 'FRESH EVERY MORNING'], ['NAIL SALON', 'WALK-INS WELCOME'], ['DRY CLEANERS', 'SAME DAY'],
+    ['COFFEE SHOP', 'ESPRESSO BAR'], ['WINE & LIQUORS', 'FINE SELECTION'], ['SHOE REPAIR', 'KEYS CUT'],
+    ['HARDWARE', 'PAINT & TOOLS'], ['MIDTOWN DINER', 'BREAKFAST ALL DAY'], ['BOOKS & MAGAZINES', 'USED & RARE'],
+    ['ELECTRONICS', 'PHONES & CAMERAS'], ['OPTICAL', 'EYE EXAMS'], ['SAVINGS BANK', 'ATM INSIDE'],
+    ['FLORIST', 'FRESH FLOWERS'], ['BARBER SHOP', 'CUTS & SHAVES'], ['THAI KITCHEN', 'TAKE OUT'],
+    ['HALAL GYRO', 'CHICKEN OVER RICE'], ['BAKERY', 'CAKES & PASTRY'], ['GIFT SHOP', 'SOUVENIRS'],
+    ['THEATRE TICKETS', 'TODAY\'S SHOWS'], ['PARKING', 'ENTER HERE'], ['HOTEL', 'VACANCY']
+  ];
+  const AD_BOARDS_US = [
+    ['SKYLINE THE MUSICAL', 'NOW PLAYING', '#7c3aed', '#fde68a'], ['NEON COLA', 'TASTE THE CITY', '#dc2626', '#fff1f2'],
+    ['HUDSON AIR', 'FLY ANYWHERE', '#0369a1', '#e0f2fe'], ['MIDTOWN SAVINGS', 'OPEN 24/7', '#166534', '#dcfce7'],
+    ['STARLIGHT TV', 'NEW SEASON TONIGHT', '#be185d', '#fce7f3'], ['ORBIT PHONE 9', 'SEE MORE', '#111827', '#e5e7eb'],
+    ['BIG APPLE BURGERS', 'OPEN LATE', '#b45309', '#fffbeb'], ['METRO NEWS AT 9', 'LIVE FROM MIDTOWN', '#1d4ed8', '#dbeafe']
+  ];
+  function drawSignAtlas(ctx, w, h, region) {
+    const us = region === 'us';
     const cw = w / SIGN_ATLAS_COLS, ch = h / SIGN_ATLAS_ROWS;
     const R = rng(4242);
     const fitText = (text, maxW, size, weight, family) => {
@@ -330,7 +349,22 @@
       ctx.clip();
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      if (i < SIGN_SHOP_CELLS) {
+      if (i < SIGN_SHOP_CELLS && us) {
+        const [name, sub] = SHOP_BOARDS_US[i];
+        const bg = SIGN_COLORS[i % SIGN_COLORS.length];
+        const light = R() < 0.35;
+        ctx.fillStyle = light ? '#f8f5ec' : bg;
+        ctx.fillRect(x, y, cw, ch);
+        ctx.strokeStyle = light ? bg : 'rgba(255,255,255,0.85)';
+        ctx.lineWidth = 5;
+        ctx.strokeRect(x + 6, y + 6, cw - 12, ch - 12);
+        ctx.fillStyle = light ? bg : '#ffffff';
+        fitText(name, cw - 36, 36, '900', LATIN_FONT);
+        ctx.fillText(name, x + cw / 2, y + ch * 0.42);
+        ctx.fillStyle = light ? '#1f2937' : '#fde68a';
+        fitText(sub, cw - 40, 18, '700', LATIN_FONT);
+        ctx.fillText(sub, x + cw / 2, y + ch * 0.76);
+      } else if (i < SIGN_SHOP_CELLS) {
         const [en, ur] = SHOP_BOARDS[i];
         const bg = SIGN_COLORS[i % SIGN_COLORS.length];
         const light = R() < 0.3;
@@ -356,7 +390,8 @@
           ctx.fillText(ur, x + cw / 2, y + ch * 0.76);
         }
       } else {
-        const [head, sub, bg, fg] = AD_BOARDS[(i - SIGN_SHOP_CELLS) % AD_BOARDS.length];
+        const ads = us ? AD_BOARDS_US : AD_BOARDS;
+        const [head, sub, bg, fg] = ads[(i - SIGN_SHOP_CELLS) % ads.length];
         const g = ctx.createLinearGradient(x, y, x + cw, y + ch);
         g.addColorStop(0, bg);
         g.addColorStop(1, '#0f172a');
@@ -380,6 +415,73 @@
   }
 
   // Facade styles. wall = flat colour (procedural) or tint over a real wall texture (see src/city-materials.js)
+  // Times Square style screens: a 4 x 8 atlas of 2:1 panels, every one an invented advert (no real
+  // brands, shows or businesses). The material glows day and night.
+  const BILLBOARD_ADS = [
+    ['SKYLINE', 'THE MUSICAL', '#4c1d95', '#f472b6', '#fde68a'], ['NEON COLA', 'ICE COLD', '#991b1b', '#ef4444', '#ffffff'],
+    ['BROADWAY NIGHTS', 'TICKETS ON SALE', '#0f172a', '#facc15', '#ffffff'], ['ORBIT 9', 'THE NEW PHONE', '#020617', '#38bdf8', '#e0f2fe'],
+    ['HUDSON AIR', 'NONSTOP TO EVERYWHERE', '#075985', '#22d3ee', '#ffffff'], ['STARLIGHT TV', 'SEASON 4 PREMIERE', '#831843', '#f9a8d4', '#ffffff'],
+    ['PIXEL QUEST', 'PLAY TONIGHT', '#14532d', '#4ade80', '#f0fdf4'], ['AURORA', 'EAU DE PARFUM', '#1e1b4b', '#c4b5fd', '#ffffff'],
+    ['SUMMIT', 'RUN THE CITY', '#111827', '#f97316', '#ffffff'], ['METRO NEWS', 'LIVE  24/7', '#1e3a8a', '#60a5fa', '#ffffff'],
+    ['BIG APPLE BURGERS', 'OPEN TILL 4 AM', '#9a3412', '#fbbf24', '#fffbeb'], ['MELLOW MILES', 'DRIVE THE CITY', '#0c4a6e', '#fbbf24', '#ffffff'],
+    ['CITY LIGHTS', 'FILM FESTIVAL', '#3f3f46', '#fde047', '#ffffff'], ['BLUE WAVE', 'SPARKLING WATER', '#0e7490', '#67e8f9', '#ffffff'],
+    ['ZOOM CABS', 'RIDE IN 2 MIN', '#facc15', '#111827', '#111827'], ['GALAXY BANK', 'SAVE SMARTER', '#064e3b', '#34d399', '#ecfdf5']
+  ];
+  function drawBillboardAtlas(ctx, w, h) {
+    const cw = w / SIGN_ATLAS_COLS, ch = h / SIGN_ATLAS_ROWS;
+    const R = rng(777);
+    const FONT = '"Inter", "Arial Black", Arial, sans-serif';
+    const fit = (text, maxW, size, weight) => {
+      let s = size;
+      do { ctx.font = `${weight} ${s}px ${FONT}`; s -= 2; } while (ctx.measureText(text).width > maxW && s > 10);
+    };
+    for (let i = 0; i < SIGN_ATLAS_COLS * SIGN_ATLAS_ROWS; i++) {
+      const x = (i % SIGN_ATLAS_COLS) * cw, y = Math.floor(i / SIGN_ATLAS_COLS) * ch;
+      const [head, sub, bg, accent, ink] = BILLBOARD_ADS[i % BILLBOARD_ADS.length];
+      const flip = i >= BILLBOARD_ADS.length;   // second half: same ads, another layout
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(x, y, cw, ch);
+      ctx.clip();
+      const g = ctx.createLinearGradient(x, y, flip ? x : x + cw, y + ch);
+      g.addColorStop(0, bg);
+      g.addColorStop(1, flip ? accent : '#020617');
+      ctx.fillStyle = g;
+      ctx.fillRect(x, y, cw, ch);
+      // bold shapes: rings, stripes or a burst
+      ctx.globalAlpha = 0.35;
+      ctx.fillStyle = accent;
+      const kind = Math.floor(R() * 3);
+      if (kind === 0) {
+        ctx.beginPath(); ctx.arc(x + cw * (flip ? 0.18 : 0.82), y + ch * 0.5, ch * 0.62, 0, Math.PI * 2); ctx.fill();
+      } else if (kind === 1) {
+        for (let k = 0; k < 5; k++) ctx.fillRect(x + k * cw * 0.24 - cw * 0.1, y, cw * 0.08, ch);
+      } else {
+        for (let k = 0; k < 10; k++) {
+          ctx.beginPath(); ctx.moveTo(x + cw * 0.85, y + ch * 0.5);
+          const a = (k / 10) * Math.PI * 2;
+          ctx.lineTo(x + cw * 0.85 + Math.cos(a) * cw, y + ch * 0.5 + Math.sin(a) * cw);
+          ctx.lineTo(x + cw * 0.85 + Math.cos(a + 0.25) * cw, y + ch * 0.5 + Math.sin(a + 0.25) * cw);
+          ctx.fill();
+        }
+      }
+      ctx.globalAlpha = 1;
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = flip ? 'center' : 'left';
+      const tx = flip ? x + cw / 2 : x + 14;
+      ctx.fillStyle = ink;
+      fit(head, cw * (flip ? 0.9 : 0.8), 44, '900');
+      ctx.fillText(head, tx, y + ch * 0.4);
+      ctx.fillStyle = accent === '#111827' ? '#111827' : '#ffffff';
+      fit(sub, cw * 0.8, 20, '700');
+      ctx.fillText(sub, tx, y + ch * 0.75);
+      ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(x + 2, y + 2, cw - 4, ch - 4);
+      ctx.restore();
+    }
+  }
+
   const FACADE_DEFS = [
     { wall: '#8a4b2e', trim: '#4a2412', glass: '#d6a35a', style: 'jharokha', texture: 'medieval_red_brick', tint: '#ffffff' },
     { wall: '#c9b48f', trim: '#8d7656', glass: '#3b4a57', style: 'market', texture: 'beige_wall_001', tint: '#f3e6c8' },
@@ -551,7 +653,8 @@
     }
   }
 
-  function makeTextures() {
+  function makeTextures(region) {
+    const names = region === 'us' ? SHOP_NAMES_US : SHOP_NAMES;
     const R = rng(7);
     const T = {};
     T.paving = canvasTex(128, 128, (ctx, w, h) => {
@@ -626,7 +729,7 @@
         ctx.fillStyle = '#fff8e1';
         ctx.font = 'bold 22px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(SHOP_NAMES[(k * 5 + 3) % SHOP_NAMES.length], x0 + 128, 30);
+        ctx.fillText(names[(k * 5 + 3) % names.length], x0 + 128, 30);
       }
     });
     T.shops2 = canvasTex(1024, 128, (ctx, w, h) => {
@@ -643,7 +746,7 @@
         ctx.fillStyle = '#ffffff';
         ctx.font = 'bold 22px sans-serif';
         ctx.textAlign = 'center';
-        ctx.fillText(SHOP_NAMES[(k * 7 + 9) % SHOP_NAMES.length], x0 + 128, 30);
+        ctx.fillText(names[(k * 7 + 9) % names.length], x0 + 128, 30);
       }
     });
     return T;
@@ -655,11 +758,14 @@
   // map (optional): a real-street city map from assets/maps/ (see js/road-network.js buildNetwork)
   function createWorld(deps, map) {
     const t0 = performance.now();
+    // region 'us' (New York): English shop boards, water towers; billboards: Times Square screens
+    const US = Boolean(map && map.region === 'us');
+    const BILLBOARDS = (map && map.billboards) || null;
     const network = City.buildNetwork(map);
     City.junctions.assignPriorities(network);
     const group = new THREE.Group();
     group.name = 'mellow-city';
-    const T = makeTextures();
+    const T = makeTextures(US ? 'us' : 'pk');
     const U = City.util;
     const MU = City.markingUtils;
 
@@ -1048,7 +1154,7 @@
       const key = Math.floor((x + 2000) / TILE) + ':' + Math.floor((z + 2000) / TILE) + ':' + kind;
       let b = tileBuilders.get(key);
       if (!b) {
-        b = { kind, builder: new MeshBuilder(kind === 'roof' || kind === 'orn' || kind.startsWith('facade')) };
+        b = { kind, builder: new MeshBuilder(kind.startsWith('roof') || kind === 'orn' || kind.startsWith('facade')) };
         tileBuilders.set(key, b);
       }
       return b.builder;
@@ -1217,8 +1323,10 @@
       const trim = TRIM[fi];
       const fb = tileBuilder(ccx, ccz, 'facade' + fi);
       fb.setColor(o.tint != null ? o.tint : tintOf(fi));
-      // ornaments share the roof mesh (same vertex-coloured material): one draw call fewer per tile
-      const roof = tileBuilder(ccx, ccz, 'roof');
+      // ornaments share the roof mesh (same vertex-coloured material): one draw call fewer per tile.
+      // Streamed maps spread the roofs over three meshes so no single mesh build stalls a frame
+      // (a dense Midtown cell holds about a thousand roofs).
+      const roof = tileBuilder(ccx, ccz, map && map.tiles ? 'roof' + (buildingCount % 3) : 'roof');
       const orn = roof;
       const edges = ring.map((a, i) => {
         const b = ring[(i + 1) % n];
@@ -1288,7 +1396,20 @@
         }
         // Rooftop clutter: water tanks, stair rooms (mumty), a dish or mast on modern blocks
         const plain = style === 'mosque' || style === 'tomb' || style === 'church' || style === 'station';
-        if (!plain) {
+        if (!plain && US) {
+          // New York: a wooden water tower on legs on many mid-rise roofs
+          if (levels >= 5 && levels <= 24 && area > 150 && R() < 0.45) {
+            const p = randomInside(ring, 3.2);
+            if (p) {
+              roof.setColor(0x2b2b2b);
+              [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([a, b]) => roof.box(p[0] + a * 1.1, topY + 1.3, p[1] + b * 1.1, 0.12, 1.3, 0.12));
+              roof.setColor(0x6b4b32);
+              roof.cyl(p[0], topY + 2.6, p[1], 1.7, 3.2, 12);
+              roof.setColor(0x3d3833);
+              roof.cone(p[0], topY + 5.8, p[1], 1.85, 1.5, 12);
+            }
+          }
+        } else if (!plain) {
           const tanks = heritage ? Math.floor(R() * 2) : 1 + Math.floor(R() * 2);
           for (let k = 0; k < tanks; k++) {
             const p = randomInside(ring, 1.2);
@@ -1453,7 +1574,7 @@
             signQuad(sb, at(t0, 0.18), at(t1, 0.18), e.out, y0, y1, SIGN_SHOP_CELLS + Math.floor(R() * SIGN_AD_CELLS), mirror);
             return;
           }
-          const floorsWithBoards = Math.min(levels, 3);
+          const floorsWithBoards = US ? 1 : Math.min(levels, 3);
           for (let f = 0; f < floorsWithBoards; f++) {
             let t = 0.5;
             while (t < e.len - 3) {
@@ -1483,6 +1604,34 @@
           orn.box(mx, base + bh / 2, mz, bw / 2 + 0.15, bh / 2 + 0.15, 0.08, e.yaw);
           signQuad(sb, p0, p1, e.out, base, base + bh, SIGN_SHOP_CELLS + Math.floor(R() * SIGN_AD_CELLS), mirror);
         }
+      }
+
+      // ---- Times Square: walls of lit screens on the street fronts inside the billboard district ----
+      if (BILLBOARDS && !open && style !== 'church' && Math.hypot(ccx - BILLBOARDS.x, ccz - BILLBOARDS.z) < BILLBOARDS.r) {
+        const bb = tileBuilder(ccx, ccz, 'billboard');
+        const mirror = s > 0;
+        const yTop = Math.min(topY - 1, 75);
+        fronts.forEach(e => {
+          if (e.len < 6) return;
+          const at = (t, off) => [e.a[0] + e.dir[0] * t + e.out[0] * off, e.a[1] + e.dir[1] * t + e.out[1] * off];
+          let t = 0.4;
+          while (t < e.len - 5) {
+            const w = Math.min(e.len - 0.4 - t, 7 + R() * 15);
+            if (w < 5) break;
+            let yb = (hasShops ? shopH : 0) + 1.2 + R() * 2;
+            const stack = 1 + Math.floor(R() * 4);
+            for (let k = 0; k < stack; k++) {
+              const hgt = w * (0.42 + R() * 0.16);
+              if (yb + hgt > yTop) break;
+              const [fx, fz] = at(t + w / 2, 0.16);
+              orn.setColor(0x15171a);
+              orn.box(fx, yb + hgt / 2, fz, w / 2 + 0.25, hgt / 2 + 0.25, 0.12, e.yaw);
+              signQuad(bb, at(t, 0.32), at(t + w, 0.32), e.out, yb, yb + hgt, Math.floor(R() * SIGN_ATLAS_COLS * SIGN_ATLAS_ROWS), mirror);
+              yb += hgt + 0.8 + R() * 1.5;
+            }
+            t += w + 0.6 + R() * 2;
+          }
+        });
       }
 
       let br = 0;
@@ -1901,11 +2050,23 @@
     add(B.signBack, mat.signBack, { cast: true });
     add(B.water, mat.water);
     signBuilders.forEach(entry => add(entry.builder, entry.material));
-    const facadeMats = T.facades.map(tex => new THREE.MeshStandardMaterial({ map: tex, roughness: 0.82, vertexColors: true }));
+    // Lit windows from the first frame (golden hour and night on the start screen). The photographic
+    // upgrade (src/city-materials.js) later swaps in a sharper map drawn with the same seeds.
+    const facadeGlow = FACADE_DEFS.map((def, i) => canvasTex(256, 256, (ctx, w, h) => drawFacade(ctx, w, h, def, { seed: 101 + i, layer: 'emissive' }), true));
+    const facadeMats = T.facades.map((tex, i) => new THREE.MeshStandardMaterial({
+      map: tex, roughness: 0.82, vertexColors: true, emissive: 0xffffff, emissiveMap: facadeGlow[i], emissiveIntensity: 0
+    }));
     // Shop boards and adverts: one atlas, glowing a little at night (see city-materials setWeather)
-    const signAtlas = canvasTex(1024, 1024, drawSignAtlas, false);
+    const signAtlas = canvasTex(1024, 1024, (c, w, h) => drawSignAtlas(c, w, h, US ? 'us' : 'pk'), false);
     signAtlas.anisotropy = 8;
     const signMat = new THREE.MeshStandardMaterial({ map: signAtlas, roughness: 0.55, emissive: 0xffffff, emissiveMap: signAtlas, emissiveIntensity: 0 });
+    // Times Square screens glow day and night (city-materials setWeather sets the level)
+    let billboardMat = null;
+    if (BILLBOARDS) {
+      const atlas = canvasTex(1024, 1024, drawBillboardAtlas, false);
+      atlas.anisotropy = 8;
+      billboardMat = new THREE.MeshStandardMaterial({ map: atlas, roughness: 0.35, emissive: 0xffffff, emissiveMap: atlas, emissiveIntensity: 0.6 });
+    }
     const shopMat = new THREE.MeshStandardMaterial({ map: T.shops, roughness: 0.8 });
     const shopMat2 = new THREE.MeshStandardMaterial({ map: T.shops2, roughness: 0.8 });
     tileBuilders.forEach(({ kind, builder }) => {
@@ -1914,7 +2075,8 @@
       else if (kind === 'shop2') material = shopMat2;
       else if (kind.startsWith('facade')) material = facadeMats[Number(kind.slice(6))];
       else if (kind === 'signs') material = signMat;
-      add(builder, material, { cast: kind !== 'signs' });
+      else if (kind === 'billboard') material = billboardMat;
+      add(builder, material, { cast: kind !== 'signs' && kind !== 'billboard' });
     });
 
     // Instanced props are split into spatial tiles: one city-wide InstancedMesh can never be
@@ -2180,7 +2342,8 @@
       rail: [mat.rail, true], white: [mat.white], yellow: [mat.yellow], bump: [mat.bump], signBack: [mat.signBack, true], water: [mat.water]
     };
     const kindMaterial = kind => kind === 'shop' ? shopMat : kind === 'shop2' ? shopMat2
-      : kind.startsWith('facade') ? facadeMats[Number(kind.slice(6))] : kind === 'signs' ? signMat : mat.roof;
+      : kind.startsWith('facade') ? facadeMats[Number(kind.slice(6))] : kind === 'signs' ? signMat
+      : kind === 'billboard' ? billboardMat : mat.roof;
     const tileKeyOf = item => item.i + '_' + item.j;
     function tileDistance(item, x, z) {
       const s = tileInfo.size, x0 = tileInfo.x0 + item.i * s, z0 = tileInfo.z0 + item.j * s;
@@ -2256,7 +2419,7 @@
         job.tg.name = 'mellow-tile-' + tileKeyOf(st.item);
         job.meshJobs = [
           ...Object.keys(B_MATS).map(k => () => { const [m, cast] = B_MATS[k]; return ctx.B[k].build(m, cast ? { cast: true } : undefined); }),
-          ...[...ctx.tileBuilders.values()].map(({ kind, builder }) => () => builder.build(kindMaterial(kind), { cast: kind !== 'signs' }))
+          ...[...ctx.tileBuilders.values()].map(({ kind, builder }) => () => builder.build(kindMaterial(kind), { cast: kind !== 'signs' && kind !== 'billboard' }))
         ];
         job.i = 0;
         job.phase = 'meshes';
@@ -2407,7 +2570,7 @@
         group.visible = v;
       },
       updateLod,
-      materials: { mat, facadeMats, shopMat, shopMat2, signMat, glowMats: [signMat], textures: T },
+      materials: { mat, facadeMats, shopMat, shopMat2, signMat, glowMats: [signMat], screenMats: billboardMat ? [billboardMat] : [], textures: T },
       footprintsSkipped,
       apronMs,
       mapFootprints,

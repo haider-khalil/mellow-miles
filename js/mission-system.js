@@ -231,7 +231,7 @@
           stages: [
             { kind: 'drive', target: sig, label: `Examiner: "Take us through ${sig.name}."` },
             { kind: 'drive', target: ra, label: `Examiner: "Now ${ra.name}, please."` },
-            { kind: 'park', target: fin, label: `Examiner: "Pull up on the left at ${fin.name}."` }
+            { kind: 'park', target: fin, label: `Examiner: "Pull up on the ${kerbWord()} at ${fin.name}."` }
           ]
         };
       }
@@ -317,23 +317,25 @@
     }
     const leaving = []; // actors walking off after a job: { actor, x, z, t }
 
-    // Geometry of the car and kerbs (left-hand traffic: kerb and passenger doors on the left)
+    // Geometry of the car and kerbs: the kerb and passenger doors are on the left with left-hand
+    // traffic and on the right with right-hand traffic (City.side())
+    const kerbWord = () => (City.driveRight ? 'right' : 'left');
     function carFrame(P) {
       const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
       return { fx, fz, lx: fz, lz: -fx };
     }
     function doorPoint(P) {
-      const f = carFrame(P);
-      return { x: P.x + f.lx * 1.45 - f.fx * 0.4, z: P.z + f.lz * 1.45 - f.fz * 0.4 };
+      const f = carFrame(P), sd = City.side();
+      return { x: P.x + f.lx * 1.45 * sd - f.fx * 0.4, z: P.z + f.lz * 1.45 * sd - f.fz * 0.4 };
     }
     function kerbPoint(edge, s, dir, along = 0) {
       const p = U.interpSample(edge, clamp(s + along * dir, 0, edge.length));
-      const lat = -dir * (edge.hw + (edge.sw > 0 ? edge.sw * 0.55 : 1.0));
+      const lat = -dir * City.side() * (edge.hw + (edge.sw > 0 ? edge.sw * 0.55 : 1.0));
       return { x: p.x + p.rx * lat, z: p.z + p.rz * lat, y: p.y + (edge.sw > 0 ? 0.17 : 0.03) };
     }
     function kerbLanePoint(edge, s, dir) {
       const p = U.interpSample(edge, s);
-      const lat = -dir * (edge.hw - edge.cfg.laneW * 0.5);
+      const lat = -dir * City.side() * (edge.hw - edge.cfg.laneW * 0.5);
       return { x: p.x + p.rx * lat, z: p.z + p.rz * lat, y: p.y };
     }
     // Which way along the target edge the GPS route arrives
@@ -346,17 +348,17 @@
       }
       return 1;
     }
-    // Is the car parked legally at the left kerb?
+    // Is the car parked legally at the kerb (left or right, with the traffic side)?
     function kerbStatus(P) {
       const hit = City.projectToNetwork(network, P.x, P.z, P.y, 10, 3);
-      if (!hit) return { ok: false, why: 'Pull over at the left kerb' };
+      if (!hit) return { ok: false, why: `Pull over at the ${kerbWord()} kerb` };
       const f = carFrame(P);
       const dir = f.fx * hit.tx + f.fz * hit.tz >= 0 ? 1 : -1;
       const e = hit.edge;
       if (hit.s < e.trimA + 4 || hit.s > e.length - e.trimB - 4) return { ok: false, why: 'Do not stop in the junction' };
       if (e.oneWay && dir === -1) return { ok: false, why: 'You are facing the wrong way' };
-      const gap = e.hw + hit.lat * dir; // 0 at the left kerb
-      if (gap > e.cfg.laneW * 1.15) return { ok: false, why: 'Pull over to the left kerb' };
+      const gap = e.hw + hit.lat * dir * City.side(); // 0 at the kerb
+      if (gap > e.cfg.laneW * 1.15) return { ok: false, why: `Pull over to the ${kerbWord()} kerb` };
       return { ok: true, hit, dir };
     }
 
@@ -813,7 +815,7 @@
         const td = f.fx * hit.tx + f.fz * hit.tz;
         const dir = td >= 0 ? 1 : -1;
         const inJunction = hit.s < e.trimA + 4 || hit.s > e.length - e.trimB - 4;
-        const wrong = !inJunction && Math.abs(td) > 0.6 && (e.oneWay ? dir === -1 : hit.lat * dir > 0.9);
+        const wrong = !inJunction && Math.abs(td) > 0.6 && (e.oneWay ? dir === -1 : hit.lat * dir * City.side() > 0.9);
         law.wrongT = wrong ? law.wrongT + dt : Math.max(0, law.wrongT - dt * 2);
         if (law.wrongT > 1.5 && law.ready('wrong', 12)) offence('wrongWay', e.name, 'serious');
         if (!active) return;
@@ -834,7 +836,7 @@
         const { node, arm } = sa;
         if (Math.abs(node.x - P.x) > 70 || Math.abs(node.z - P.z) > 70) { sa.prevD = null; continue; }
         const d = (P.x - node.x) * arm.out.x + (P.z - node.z) * arm.out.z;
-        const lat = (P.x - node.x) * arm.q.x + (P.z - node.z) * arm.q.z;
+        const lat = City.side() * ((P.x - node.x) * arm.q.x + (P.z - node.z) * arm.q.z);
         const inLane = lat > -0.6 && lat < arm.hw + 0.6;
         const stopD = arm.trim + 2.5;
         if (d > stopD + 30 || !inLane) sa.minSpeed = Infinity;
@@ -1075,7 +1077,7 @@
       const st = stage();
       if (!st) return;
       let objective = st.label;
-      if (m.phase === 'stop') objective = st.kind === 'park' ? 'Park at the left kerb by the marker' : `Pull over at the kerb by the marker: ${st.target.name}`;
+      if (m.phase === 'stop') objective = st.kind === 'park' ? `Park at the ${kerbWord()} kerb by the marker` : `Pull over at the kerb by the marker: ${st.target.name}`;
       if (m.phase === 'action') {
         objective = { pickup: `${m.who} is getting in…`, handover: 'Handing over…', dropoff: `${m.who} is getting out…`, wait: 'Photo stop. Stay parked.', park: 'Parking…' }[st.kind] || objective;
       }

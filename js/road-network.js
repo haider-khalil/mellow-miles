@@ -1,9 +1,9 @@
 /*
  * Mellow Miles — City road network (graph, geometry sampling, surface + collision queries).
  *
- * World frame: +x = east, +z = south, y = up. Traffic in the city drives on the LEFT
- * (Pakistan). For an edge travelling from -> to, the "right" vector is (-tz, tx);
- * forward-direction lanes therefore sit at negative lateral offsets.
+ * World frame: +x = east, +z = south, y = up. Traffic drives on the LEFT (Pakistan) unless the
+ * map says driveSide: 'right' (New York). For an edge travelling from -> to, the "right" vector is
+ * (-tz, tx); with left-hand traffic forward-direction lanes sit at negative lateral offsets.
  */
 (function (global) {
   'use strict';
@@ -302,7 +302,14 @@
   // ---------------------------------------------------------------------------
   // map (optional): a city map ({nodes, edges, canal, pois}, e.g. assets/maps/mall-road.json built
   // from OpenStreetMap by tools/osm/osm-to-map.mjs). Without one, the fictional city above is built.
+  // Which side traffic keeps to: one city per page, set when its network is built.
+  // side() is +1 for left-hand traffic and -1 for right-hand traffic; code written for the left
+  // multiplies its kerb-side offsets by it.
+  City.driveRight = false;
+  City.side = () => (City.driveRight ? -1 : 1);
+
   function buildNetwork(map) {
+    City.driveRight = Boolean(map && map.driveSide === 'right');
     const nodeDefs = map ? map.nodes : NODES;
     const edgeDefs = map ? map.edges : EDGE_DEFS;
     const canalPoints = map ? map.canal || [] : CANAL_POINTS;
@@ -527,9 +534,11 @@
 
   function laneLateral(edge, dir, i) {
     const cfg = edge.cfg;
-    if (edge.oneWay) return edge.hw - (i + 0.5) * cfg.laneW;
+    // lane 0 is the fast lane, next to the median (one-way roads: on the far side from the kerb)
+    const side = City.side();
+    if (edge.oneWay) return side * (edge.hw - (i + 0.5) * cfg.laneW);
     const off = cfg.median / 2 + (i + 0.5) * cfg.laneW;
-    return dir === 1 ? -off : off;
+    return (dir === 1 ? -off : off) * side;
   }
 
   function buildLanes(edge) {

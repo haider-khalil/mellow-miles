@@ -263,7 +263,7 @@
       });
 
       if (node.type === 'roundabout') {
-        // Ring edge lines and clockwise (LHT) circulation arrows
+        // Ring edge lines and circulation arrows (clockwise when driving on the left)
         const ringLine = (r, w) => {
           const n = 72;
           for (let k = 0; k < n; k++) {
@@ -276,7 +276,8 @@
         for (let k = 0; k < 6; k++) {
           const phi = (k / 6) * Math.PI * 2 + 0.3;
           const base = { x: node.x + Math.cos(phi) * Rl, z: node.z + Math.sin(phi) * Rl };
-          const H = { x: -Math.sin(phi), z: Math.cos(phi) };
+          const sd = City.side();
+          const H = { x: -Math.sin(phi) * sd, z: Math.cos(phi) * sd };
           drawArrow(B.white, base, H, MARK_Y + 0.02, new Set(['straight']));
         }
       }
@@ -415,7 +416,7 @@
       ctx.textAlign = 'center';
       ctx.fillText('FLYOVER  ↑', w / 2, h * 0.45);
       ctx.font = '24px sans-serif';
-      ctx.fillText('Service road: keep left', w / 2, h * 0.82);
+      ctx.fillText(`Service road: keep ${City.driveRight ? 'right' : 'left'}`, w / 2, h * 0.82);
     },
     underpass(ctx, w, h) {
       panel(ctx, w, h, '#15803d');
@@ -513,7 +514,7 @@
       let lat;
       const kerbOffset = p.walk ? p.wl + edge.sw * 0.55 : p.wl + 0.9;
       if (opts.median) lat = 0;
-      else lat = dir === 1 ? -kerbOffset : kerbOffset;
+      else lat = (dir === 1 ? -kerbOffset : kerbOffset) * City.side();   // on the kerb side
       if (opts.rightSide) lat = -lat;
       const px = p.x + p.rx * lat, pz = p.z + p.rz * lat;
       if (placed.some(q => Math.hypot(q.x - px, q.z - pz) < 3)) return;
