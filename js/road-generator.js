@@ -697,7 +697,7 @@
       B[k] = new MeshBuilder();
     });
     const studs = { white: [], amber: [] };
-    const trees = [];
+    let trees = [];   // let: buildTile swaps in a per-tile list
     const lamps = [];
     const reserved = [];
 
@@ -1040,8 +1040,9 @@
     // -------------------------------------------------------------------------
     const buildingGrid = new City.Grid(30);
     const outlineGrid = new City.Grid(40);   // every building outline (real and filler), for the forecourts
-    const aprons = [];                       // forecourts are laid once every building is placed
-    const tileBuilders = new Map();
+    let aprons = [];                         // forecourts are laid once every building is placed
+    let tileBuilders = new Map();            // let: buildTile swaps in per-tile builders
+    let gridOwner = null;                    // streamed tile key while it is being built
     const TILE = 550;   // big tiles: fewer draw calls matter more than finer culling on laptop GPUs
     function tileBuilder(x, z, kind) {
       const key = Math.floor((x + 2000) / TILE) + ':' + Math.floor((z + 2000) / TILE) + ':' + kind;
@@ -1064,7 +1065,7 @@
       if (z > 320 || x > 430) return 'gulberg';
       return 'market';
     }
-    const R = rng(20251202);
+    let R = rng(20251202);   // let: each streamed tile uses its own seed, so it rebuilds identically
     const range = ([a, b]) => a + R() * (b - a);
     let buildingCount = 0, footprintsSkipped = 0;
 
@@ -1487,10 +1488,10 @@
       let br = 0;
       ring.forEach(p => { br = Math.max(br, Math.hypot(p[0] - ccx, p[1] - ccz)); });
       br = o.real ? Math.min(br * 0.9, Math.sqrt(area / Math.PI) * 0.8) : br * 0.9;
-      buildingGrid.insert({ x: ccx, z: ccz, r: br, real: Boolean(o.real) }, ccx - br - 30, ccz - br - 30, ccx + br + 30, ccz + br + 30);
+      buildingGrid.insert({ x: ccx, z: ccz, r: br, real: Boolean(o.real), owner: gridOwner }, ccx - br - 30, ccz - br - 30, ccx + br + 30, ccz + br + 30);
       let rr = 0;
       ring.forEach(p => { rr = Math.max(rr, Math.hypot(p[0] - ccx, p[1] - ccz)); });
-      outlineGrid.insert({ ring, box: boxOf(ring) }, ccx - rr, ccz - rr, ccx + rr, ccz + rr);
+      outlineGrid.insert({ ring, box: boxOf(ring), owner: gridOwner }, ccx - rr, ccz - rr, ccx + rr, ccz + rr);
       aprons.push({ ring, edges, mainEdge, style, fi, hasShops, open });
       buildingCount++;
     }
@@ -1670,13 +1671,13 @@
       }
       return false;
     }
-    if (map && map.footprints) {
-      const toRing = flat => {
-        const r = [];
-        for (let i = 0; i + 1 < flat.length; i += 2) r.push([flat[i], flat[i + 1]]);
-        return r;
-      };
-      map.footprints.forEach(fp => {
+    const toRing = flat => {
+      const r = [];
+      for (let i = 0; i + 1 < flat.length; i += 2) r.push([flat[i], flat[i + 1]]);
+      return r;
+    };
+    // One real outline: shrunk until clear of the (wider) game roads, then built
+    function placeFootprint(fp) {
         const outer = toRing(fp.p);
         if (outer.length < 3) return;
         // shrink outlines that the (wider) game roads now overlap
@@ -1698,11 +1699,14 @@
         }
         buildStructure(ring, holes, { style, levels: fp.l || defaultLevels(style, area), feats: fp.f, color: fp.c, real: true });
         const [rx, rz] = ringCentroid(ring);
-        if (fp.f || (fp.n && /^(cream|church|mosque|tomb|pavilion)$/.test(style))) landmarkZones.push({ x: rx, z: rz, r: Math.sqrt(area / Math.PI) + 35 });
+        if (fp.f || (fp.n && /^(cream|church|mosque|tomb|pavilion)$/.test(style))) landmarkZones.push({ x: rx, z: rz, r: Math.sqrt(area / Math.PI) + 35, owner: gridOwner });
         let rr = 0;
         ring.forEach(p => { rr = Math.max(rr, Math.hypot(p[0] - rx, p[1] - rz)); });
-        realGrid.insert({ x: rx, z: rz, r: rr, ring }, rx - rr - 40, rz - rr - 40, rx + rr + 40, rz + rr + 40);
-      });
+        realGrid.insert({ x: rx, z: rz, r: rr, ring, owner: gridOwner }, rx - rr - 40, rz - rr - 40, rx + rr + 40, rz + rr + 40);
+    }
+    // Tiled maps (map.tiles) stream their outlines in later (buildTile); single-file maps build all now
+    if (map && (map.footprints || map.tiles)) {
+      (map.footprints || []).forEach(placeFootprint);
       // Point landmarks: the Islamic Summit Minar (Charing Cross) is a node, not a building outline
       (map.pois || []).forEach(poi => {
         if (!/summit minar/i.test(poi.name) || !poi.real) return;
@@ -1736,6 +1740,7 @@
 
     network.edges.forEach(edge => {
       if (edge.type === 'slip') return;
+      if (map && map.tiles) return;   // tiled maps: real outlines (OSM + Overture) fill the streets
       const sA = edge.trimA + 6, sB = edge.length - edge.trimB - 6;
       [-1, 1].forEach(side => {
         let s = sA + R() * 4;
@@ -1920,6 +1925,7 @@
     const tmp = new THREE.Object3D();
     const colorTmp = new THREE.Color();
     function tiledInstances(items, geo, material, place, opts = {}) {
+      const made = [];
       const buckets = new Map();
       items.forEach(item => {
         const size = opts.tile || PROP_TILE;
@@ -1958,9 +1964,12 @@
         tileGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), radius + geo.boundingSphere.radius * Math.max(1, opts.maxScale || 1) + geo.boundingSphere.center.length());
         mesh.castShadow = Boolean(opts.cast);
         mesh.receiveShadow = Boolean(opts.receive);
-        group.add(mesh);
-        propTiles.push({ mesh, cx, cz, maxDist: opts.maxDist || Infinity, minDist: opts.minDist || 0, tile: opts.tile || PROP_TILE });
+        (opts.parent || group).add(mesh);
+        const entry = { mesh, cx, cz, maxDist: opts.maxDist || Infinity, minDist: opts.minDist || 0, tile: opts.tile || PROP_TILE };
+        propTiles.push(entry);
+        made.push(entry);
       });
+      return made;
     }
 
     // Trees: two procedural species, a few hundred triangles each, instanced per tile.
@@ -2037,7 +2046,6 @@
     trunkGeo.translate(0, 1.6, 0);
     const trunkMat = new THREE.MeshStandardMaterial({ color: 0x5a3d25, roughness: 0.9 });
     const crownMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.88, flatShading: true });
-    trees.forEach((t, i) => { t.yaw = (i * 2.399) % (Math.PI * 2); });
     const placeTree = (t, put) => put(t.x, t.y, t.z, t.yaw, t.s, t.s * (t.kind === 1 ? 0.9 : 1.0), t.s);
     // Trees use smaller tiles than other props so near/far detail switches close to the camera.
     // Near tiles: full crowns that cast shadows; far tiles: low-detail crowns without shadows.
@@ -2047,13 +2055,20 @@
     const greens = [0x5a9a3c, 0x6aa845, 0x4e8a36, 0x7aa84a];
     const broadColor = t => greens[Math.floor(Math.abs(t.x * 7 + t.z * 13)) % greens.length];
     const columnColor = t => (Math.floor(Math.abs(t.x + t.z)) % 2 ? 0x3f8048 : 0x3a7440);
-    const broadTrees = trees.filter(t => t.kind !== 1), columnTrees = trees.filter(t => t.kind === 1);
-    tiledInstances(trees, trunkGeo, trunkMat, placeTree, near);
-    tiledInstances(trees, trunkGeo, trunkMat, placeTree, Object.assign({}, far, { maxDist: 300 }));
-    tiledInstances(broadTrees, broadCrown, crownMat, placeTree, Object.assign({ color: broadColor }, near));
-    tiledInstances(broadTrees, broadCrownFar, crownMat, placeTree, Object.assign({ color: broadColor }, far));
-    tiledInstances(columnTrees, columnCrown, crownMat, placeTree, Object.assign({ color: columnColor }, near));
-    tiledInstances(columnTrees, columnCrownFar, crownMat, placeTree, Object.assign({ color: columnColor }, far));
+    function instanceTrees(list, parent) {
+      list.forEach(t => { t.yaw = (Math.abs(t.x * 12.9898 + t.z * 78.233) * 2.399) % (Math.PI * 2); });
+      const broadTrees = list.filter(t => t.kind !== 1), columnTrees = list.filter(t => t.kind === 1);
+      const o = extra => Object.assign({ parent }, extra);
+      return [
+        ...tiledInstances(list, trunkGeo, trunkMat, placeTree, o(near)),
+        ...tiledInstances(list, trunkGeo, trunkMat, placeTree, o(Object.assign({}, far, { maxDist: 300 }))),
+        ...tiledInstances(broadTrees, broadCrown, crownMat, placeTree, o(Object.assign({ color: broadColor }, near))),
+        ...tiledInstances(broadTrees, broadCrownFar, crownMat, placeTree, o(Object.assign({ color: broadColor }, far))),
+        ...tiledInstances(columnTrees, columnCrown, crownMat, placeTree, o(Object.assign({ color: columnColor }, near))),
+        ...tiledInstances(columnTrees, columnCrownFar, crownMat, placeTree, o(Object.assign({ color: columnColor }, far)))
+      ];
+    }
+    instanceTrees(trees, group);
 
     // Street lamps
     const poleGeo = new THREE.CylinderGeometry(0.08, 0.13, 7.2, 6, 1, true);
@@ -2133,6 +2148,7 @@
 
     // Distance culling of prop tiles (called a few times per second from the game loop)
     function updateLod(camX, camZ) {
+      updateTiles(camX, camZ);
       for (let i = 0; i < propTiles.length; i++) {
         const t = propTiles[i];
         if (t.maxDist === Infinity && !t.minDist) continue;
@@ -2147,6 +2163,184 @@
 
     const buildMs = Math.round(performance.now() - t0);
     console.info(`[Mellow Miles city] ${network.edges.length} roads, ${network.nodes.size} junction nodes, ${buildingCount} buildings, ${trees.length} trees in ${buildMs} ms`);
+
+    // -------------------------------------------------------------------------
+    // Streamed map tiles (map.tiles, see tools/osm/osm-to-map.mjs --tiles): each tile's buildings,
+    // forecourts, trees and colliders are built into their own group when the camera comes near,
+    // and removed again when it moves away. Tile JSON stays cached, so a revisit needs no download.
+    // -------------------------------------------------------------------------
+    const tileInfo = map && map.tiles ? map.tiles : null;
+    const tileBase = (map && map._base) || 'assets/maps/';
+    const TILE_LOAD = 650, TILE_KEEP = 950;   // metres from the tile's edge
+    const tileState = new Map();               // key -> { item, data, status, built }
+    let tileBuildMs = 0, tileMaxSliceMs = 0, tilePhaseMax = {}, onTileColliders = null, lastCam = null;
+    const B_MATS = {
+      asphalt: [mat.road], sidewalk: [mat.sidewalk], curb: [mat.curb], grass: [mat.grass], park: [mat.grass],
+      concrete: [mat.concrete, true], bank: [mat.bank], barrier: [mat.barrier, true], metal: [mat.metal, true],
+      rail: [mat.rail, true], white: [mat.white], yellow: [mat.yellow], bump: [mat.bump], signBack: [mat.signBack, true], water: [mat.water]
+    };
+    const kindMaterial = kind => kind === 'shop' ? shopMat : kind === 'shop2' ? shopMat2
+      : kind.startsWith('facade') ? facadeMats[Number(kind.slice(6))] : kind === 'signs' ? signMat : mat.roof;
+    const tileKeyOf = item => item.i + '_' + item.j;
+    function tileDistance(item, x, z) {
+      const s = tileInfo.size, x0 = tileInfo.x0 + item.i * s, z0 = tileInfo.z0 + item.j * s;
+      return Math.hypot(Math.max(x0 - x, 0, x - x0 - s), Math.max(z0 - z, 0, z - z0 - s));
+    }
+    // A tile is built in slices of about SLICE_MS (between frames), so streaming never freezes the
+    // game. Each slice swaps the shared builders, lists, seed and collider owner to the tile's own,
+    // runs the normal building code, then swaps back.
+    const SLICE_MS = 8;
+    let buildJob = null;
+    function withTileSinks(ctx, fn) {
+      const saved = { tileBuilders, aprons, trees, R, B: Object.assign({}, B) };
+      ({ tileBuilders, aprons, trees, R } = ctx);
+      Object.assign(B, ctx.B);
+      gridOwner = ctx.owner;
+      network.colliderOwner = ctx.owner;
+      const before = network.rapierColliders.length;
+      try {
+        fn();
+      } finally {
+        ctx.R = R;   // keep the tile's random sequence going into the next slice
+        Object.assign(B, saved.B);
+        ({ tileBuilders, aprons, trees, R } = saved);
+        gridOwner = null;
+        network.colliderOwner = null;
+      }
+      const added = network.rapierColliders.slice(before);
+      if (added.length && onTileColliders) onTileColliders(added, []);
+    }
+    function startTile(st) {
+      const key = tileKeyOf(st.item);
+      const ctx = {
+        owner: 'tile:' + key, tileBuilders: new Map(), aprons: [], trees: [],
+        R: rng(((st.item.i + 1) * 73856093 ^ (st.item.j + 1) * 19349663) >>> 0),
+        B: Object.fromEntries(Object.keys(B).map(k => [k, new MeshBuilder()]))
+      };
+      st.status = 'building';
+      buildJob = { st, ctx, phase: 'footprints', i: 0, ms: 0 };
+    }
+    // Runs one slice of the current build job; true while there is more to do
+    function stepTile() {
+      const job = buildJob;
+      if (!job) return false;
+      const { st, ctx } = job;
+      const t1 = performance.now(), until = t1 + SLICE_MS;
+      job.phaseRan = job.phase;
+      if (job.phase === 'footprints') {
+        const list = st.data.footprints;
+        withTileSinks(ctx, () => { while (job.i < list.length && performance.now() < until) placeFootprint(list[job.i++]); });
+        if (job.i >= list.length) { job.phase = 'aprons'; job.i = 0; }
+      } else if (job.phase === 'aprons') {
+        // forecourts in chunks: buildAprons lays whatever is in `aprons`
+        const all = ctx.aprons;
+        withTileSinks(ctx, () => {
+          while (job.i < all.length && performance.now() < until) {
+            aprons = all.slice(job.i, job.i + 20);
+            job.i += 20;
+            buildAprons();
+          }
+          aprons = all;
+        });
+        if (job.i >= all.length) job.phase = 'trees';
+      } else if (job.phase === 'trees') {
+        withTileSinks(ctx, () => {
+          st.data.trees.forEach(([x, z]) => {
+            if (!pointFree(x, z)) return;
+            trees.push({ x, y: -0.05, z, s: 1.0 + R() * 0.7, kind: R() < 0.7 ? 0 : 1 });
+            City.addCircleCollider(network, x, z, 0.4, -1, 4, 'tree');
+          });
+        });
+        // mesh jobs: one builder each, run a few per slice
+        job.tg = new THREE.Group();
+        job.tg.name = 'mellow-tile-' + tileKeyOf(st.item);
+        job.meshJobs = [
+          ...Object.keys(B_MATS).map(k => () => { const [m, cast] = B_MATS[k]; return ctx.B[k].build(m, cast ? { cast: true } : undefined); }),
+          ...[...ctx.tileBuilders.values()].map(({ kind, builder }) => () => builder.build(kindMaterial(kind), { cast: kind !== 'signs' }))
+        ];
+        job.i = 0;
+        job.phase = 'meshes';
+      } else if (job.phase === 'meshes') {
+        while (job.i < job.meshJobs.length && performance.now() < until) {
+          const mesh = job.meshJobs[job.i++]();
+          if (mesh) job.tg.add(mesh);
+        }
+        if (job.i >= job.meshJobs.length) job.phase = 'finish';
+      } else {
+        const props = instanceTrees(ctx.trees, job.tg);
+        group.add(job.tg);
+        st.built = { group: job.tg, props, owner: ctx.owner };
+        st.status = 'ready';
+        buildJob = null;
+      }
+      const sliceMs = performance.now() - t1;
+      tilePhaseMax[job.phaseRan] = Math.max(tilePhaseMax[job.phaseRan] || 0, Math.round(sliceMs));
+      job.ms += sliceMs;
+      if (!buildJob) { tileBuildMs = Math.round(job.ms); tileMaxSliceMs = Math.max(tileMaxSliceMs, Math.round(performance.now() - t1)); }
+      else tileMaxSliceMs = Math.max(tileMaxSliceMs, Math.round(performance.now() - t1));
+      return Boolean(buildJob);
+    }
+    // Background loop: one slice per macrotask, so frames render in between
+    let stepping = false;
+    function pumpTiles() {
+      if (stepping) return;
+      stepping = true;
+      const run = () => {
+        if (stepTile()) setTimeout(run, 0);
+        else { stepping = false; if (lastCam) updateTiles(lastCam[0], lastCam[1]); }
+      };
+      setTimeout(run, 0);
+    }
+    function buildTileNow(st) {   // the spawn tiles, before the first frame
+      startTile(st);
+      while (stepTile());
+    }
+    function unloadTile(st) {
+      if (!st.built) return;
+      const { group: tg, props, owner } = st.built;
+      group.remove(tg);
+      tg.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.isMesh) o.geometry.dispose(); });
+      const gone = new Set(props);
+      for (let i = propTiles.length - 1; i >= 0; i--) if (gone.has(propTiles[i])) propTiles.splice(i, 1);
+      const removed = City.removeColliders(network, owner);
+      [buildingGrid, outlineGrid, realGrid].forEach(g => g.removeWhere(o => o.owner === owner));
+      for (let i = landmarkZones.length - 1; i >= 0; i--) if (landmarkZones[i].owner === owner) landmarkZones.splice(i, 1);
+      st.built = null;
+      if (onTileColliders) onTileColliders([], removed);
+    }
+    // Called a few times a second: unload far tiles, fetch near ones, build at most one per call
+    function updateTiles(x, z) {
+      if (!tileInfo) return;
+      lastCam = [x, z];
+      let next = null, nextD = Infinity;
+      for (const item of tileInfo.items) {
+        const key = tileKeyOf(item), d = tileDistance(item, x, z);
+        let st = tileState.get(key);
+        if (st && st.built && d > TILE_KEEP) unloadTile(st);
+        if (d > TILE_LOAD) continue;
+        if (!st) {
+          st = { item, data: null, status: 'loading', built: null };
+          tileState.set(key, st);
+          fetch(tileBase + item.file)
+            .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+            .then(data => { st.data = data; st.status = 'ready'; })
+            .catch(err => { st.status = 'failed'; console.warn('[Mellow Miles city] tile ' + key + ' failed to load', err); });
+          continue;
+        }
+        if (st.status === 'ready' && !st.built && d < nextD) { next = st; nextD = d; }
+      }
+      if (next && !buildJob) { startTile(next); pumpTiles(); }
+    }
+    // Tiles fetched together with the map (around the spawn) are built before the first frame
+    if (tileInfo && map._tileData) {
+      tileInfo.items.forEach(item => {
+        const data = map._tileData[tileKeyOf(item)];
+        if (!data) return;
+        const st = { item, data, status: 'ready', built: null };
+        tileState.set(tileKeyOf(item), st);
+        buildTileNow(st);
+      });
+    }
 
     function resetPose(x, z, y, yaw) {
       let best = null, bestScore = Infinity;
@@ -2181,6 +2375,12 @@
       materials: { mat, facadeMats, shopMat, shopMat2, signMat, glowMats: [signMat], textures: T },
       footprintsSkipped,
       apronMs,
+      // streamed tiles: onTileColliders(added, removed) keeps the physics world in step
+      set onTileColliders(fn) { onTileColliders = fn; },
+      tileStats() {
+        const built = [...tileState.values()].filter(s => s.built).map(s => tileKeyOf(s.item));
+        return { tiles: tileInfo ? tileInfo.items.length : 0, built, building: buildJob ? tileKeyOf(buildJob.st.item) : null, lastBuildMs: tileBuildMs, maxSliceMs: tileMaxSliceMs, phaseMaxMs: tilePhaseMax, buildings: buildingCount, colliders: network.rapierColliders.length };
+      },
       surfaceAt(x, z, y) {
         return City.surfaceAt(network, x, z, y);
       },

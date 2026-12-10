@@ -1,6 +1,14 @@
 // Convert an OpenStreetMap extract (API 0.6 XML) into a Mellow Miles city map (JSON).
 //
 //   node tools/osm/osm-to-map.mjs tools/osm/mall-road.osm assets/maps/mall-road.json
+//   node tools/osm/osm-to-map.mjs tools/osm/lahore-centre.osm assets/maps/lahore-centre.json "Central Lahore" \
+//        --overture=tools/osm/lahore-centre-buildings.geojson --tiles=1000
+//
+// --overture  extra building outlines from Overture Maps (GeoJSON from `overturemaps download
+//             --type=building`): Google Open Buildings and Microsoft ML footprints fill the many
+//             buildings OpenStreetMap does not have. OSM outlines win where both exist.
+// --tiles=N   split buildings and trees into N-metre tiles (assets/maps/<key>/<i>_<j>.json) that the
+//             game streams in around the car; roads, places, parks and water stay in the main file.
 //
 // The output is a derived database of OpenStreetMap data and is licensed under the ODbL 1.0:
 // "Map data © OpenStreetMap contributors". See assets/maps/README.md.
@@ -9,15 +17,18 @@
 // geometrically, cluster and contract them, dissolve shape-only nodes, keep the strongly connected
 // part of the drivable graph (so traffic can never get trapped), then export nodes/edges in the
 // js/road-network.js format plus building boxes, parks and points of interest.
-import { writeFileSync, mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { writeFileSync, mkdirSync, readFileSync, rmSync } from 'node:fs';
+import { dirname, join, basename } from 'node:path';
 import { parseOsm, makeProjection } from './osm-parse.mjs';
 
-const [, , inPath, outPath, mapName = 'Mall Road, Lahore'] = process.argv;
+const args = process.argv.slice(2);
+const flags = Object.fromEntries(args.filter(a => a.startsWith('--')).map(a => { const [k, v = ''] = a.slice(2).split('='); return [k, v]; }));
+const [inPath, outPath, mapName = 'Mall Road, Lahore'] = args.filter(a => !a.startsWith('--'));
 if (!inPath || !outPath) {
-  console.error('usage: node osm-to-map.mjs <in.osm> <out.json> [name]');
+  console.error('usage: node osm-to-map.mjs <in.osm> <out.json> [name] [--overture=<buildings.geojson>] [--tiles=<metres>]');
   process.exit(1);
 }
+const TILE = flags.tiles ? Math.max(250, +flags.tiles || 1000) : 0;
 
 const osm = parseOsm(inPath);
 const B = osm.bounds;
@@ -166,7 +177,8 @@ function clipPoly(pts) {
 // ---------------------------------------------------------------------------
 // 1. Road ways -> clipped polylines
 // ---------------------------------------------------------------------------
-const ROAD_CLASSES = { primary: 4, secondary: 3, tertiary: 2, unclassified: 1, residential: 0 };
+// trunk: the big through roads (Canal Bank Road) drive like primaries in the game
+const ROAD_CLASSES = { trunk: 4, primary: 4, secondary: 3, tertiary: 2, unclassified: 1, residential: 0 };
 const roundaboutWays = [];
 const polys = [];
 for (const w of osm.ways.values()) {
@@ -827,7 +839,10 @@ function classify(tags) {
 }
 function ringFrom(refs) {
   if (refs.length < 4 || refs[0] !== refs[refs.length - 1]) return null;
-  let pts = refs.map(nodeXZ).filter(Boolean);
+  return simplifyRing(refs.map(nodeXZ).filter(Boolean));
+}
+// pts: a closed ring (first point repeated at the end)
+function simplifyRing(pts) {
   if (pts.length < 4) return null;
   // simplify a closed ring in two halves (split at the vertex farthest from the first)
   let far = 1, fd = 0;
@@ -912,6 +927,99 @@ for (const w of osm.ways.values()) {
   pushFootprint(ringFrom(w.refs), [], w.tags);
 }
 
+// Overture Maps outlines (Google Open Buildings, Microsoft ML Buildings) where OSM has none.
+// Heights: Overture rarely has them for Lahore; the game estimates storeys from style and area.
+let overtureAdded = 0, overtureSkipped = 0;
+if (flags.overture) {
+  const CELL = 50;
+  const grid = new Map();
+  const cellKey = (x, z) => Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
+  const bbox = ring => ring.reduce((b, p) => [Math.min(b[0], p[0]), Math.min(b[1], p[1]), Math.max(b[2], p[0]), Math.max(b[3], p[1])], [Infinity, Infinity, -Infinity, -Infinity]);
+  const index = (ring) => {
+    const b = bbox(ring);
+    for (let i = Math.floor(b[0] / CELL); i <= Math.floor(b[2] / CELL); i++)
+      for (let j = Math.floor(b[1] / CELL); j <= Math.floor(b[3] / CELL); j++) {
+        const k = i + ',' + j;
+        if (!grid.has(k)) grid.set(k, []);
+        grid.get(k).push(ring);
+      }
+  };
+  const toRing = flatArr => { const r = []; for (let i = 0; i + 1 < flatArr.length; i += 2) r.push([flatArr[i], flatArr[i + 1]]); return r; };
+  footprints.forEach(fp => index(toRing(fp.p)));
+  const centroid = ring => [ring.reduce((a, p) => a + p[0], 0) / ring.length, ring.reduce((a, p) => a + p[1], 0) / ring.length];
+  // overlaps an outline already placed: centroid of either inside the other, or a vertex inside
+  const overlaps = ring => {
+    const [cx, cz] = centroid(ring);
+    const near = new Set();
+    const b = bbox(ring);
+    for (let i = Math.floor(b[0] / CELL); i <= Math.floor(b[2] / CELL); i++)
+      for (let j = Math.floor(b[1] / CELL); j <= Math.floor(b[3] / CELL); j++) (grid.get(i + ',' + j) || []).forEach(r => near.add(r));
+    for (const o of near) {
+      if (inRing(cx, cz, o)) return true;
+      const [ox, oz] = centroid(o);
+      if (inRing(ox, oz, ring)) return true;
+      if (ring.filter(p => inRing(p[0], p[1], o)).length >= 2) return true;
+    }
+    return false;
+  };
+  const CLASS = { house: 'house', residential: 'residential', apartments: 'residential', commercial: 'commercial', retail: 'retail', office: 'office', school: 'school', university: 'university', college: 'college', hospital: 'hospital', mosque: 'mosque', religious: 'yes', roof: 'roof', industrial: 'yes' };
+  const gj = JSON.parse(readFileSync(flags.overture, 'utf8'));
+  for (const f of gj.features) {
+    const pr = f.properties || {};
+    if ((pr.sources || []).some(s => s.dataset === 'OpenStreetMap')) continue;   // OSM outlines come from the .osm file
+    if (pr.is_underground) continue;
+    const g = f.geometry;
+    const polys = g.type === 'Polygon' ? [g.coordinates] : g.type === 'MultiPolygon' ? g.coordinates : [];
+    for (const poly of polys) {
+      const outer = simplifyRing(poly[0].map(([lon, lat]) => P.toXZ(lat, lon)));
+      if (!outer || polyArea(outer) < 20) { overtureSkipped++; continue; }
+      const [cx, cz] = centroid(outer);
+      if (!inClip(cx, cz, 20)) continue;
+      if (overlaps(outer)) { overtureSkipped++; continue; }
+      const holes = poly.slice(1).map(h => simplifyRing(h.map(([lon, lat]) => P.toXZ(lat, lon)))).filter(h => h && polyArea(h) > 12);
+      const tags = { building: CLASS[pr.class] || 'yes' };
+      if (pr.num_floors) tags['building:levels'] = String(pr.num_floors);
+      else if (pr.height) tags.height = String(pr.height);
+      const fp = { p: flat(outer), ...classify(tags) };
+      if (holes.length) fp.h = holes.map(flat);
+      fp.o = 1;   // outline from Overture (machine-traced), not OSM
+      footprints.push(fp);
+      index(outer);
+      overtureAdded++;
+    }
+  }
+}
+
+// Mapped trees (natural=tree) and water: the canal, lakes and ponds
+const trees = [];
+for (const n of osm.nodes.values()) {
+  if (n.tags.natural !== 'tree') continue;
+  const [x, z] = P.toXZ(n.lat, n.lon);
+  if (inClip(x, z, 5)) trees.push([r1(x), r1(z)]);
+}
+const water = [];
+for (const w of osm.ways.values()) {
+  const t = w.tags;
+  if (!(t.natural === 'water' || t.waterway === 'riverbank' || t.landuse === 'reservoir')) continue;
+  if (w.refs[0] !== w.refs[w.refs.length - 1]) continue;
+  const pts = w.refs.slice(0, -1).map(nodeXZ).filter(Boolean);
+  if (pts.length < 3 || polyArea(pts) < 150) continue;
+  const clipped = pts.map(([x, z]) => [Math.min(CLIP.x1, Math.max(CLIP.x0, x)), Math.min(CLIP.z1, Math.max(CLIP.z0, z))]);
+  if (polyArea(clipped) < 150) continue;
+  water.push({ name: displayName(t.name), kind: t.water || t.natural, poly: douglasPeucker(clipped.concat([clipped[0]]), 1).slice(0, -1).map(p => [r1(p[0]), r1(p[1])]) });
+}
+// Waterways (the canal, drains) as centrelines with a width
+const waterways = [];
+for (const w of osm.ways.values()) {
+  const t = w.tags;
+  if (!/^(canal|river|drain)$/.test(t.waterway || '') || t.tunnel) continue;
+  const pts = w.refs.map(nodeXZ).filter(Boolean);
+  for (const piece of clipPoly(pts)) {
+    if (polyLength(piece) < 20) continue;
+    waterways.push({ name: displayName(t.name), kind: t.waterway, width: +t.width || (t.waterway === 'canal' ? 16 : t.waterway === 'river' ? 40 : 4), line: douglasPeucker(piece, 1).map(p => [r1(p[0]), r1(p[1])]) });
+  }
+}
+
 const parks = [];
 for (const w of osm.ways.values()) {
   const t = w.tags;
@@ -987,14 +1095,52 @@ const map = {
   canal: [],
   pois: POIS,
   parks,
+  water,
+  waterways,
   buildings,
-  footprints
+  footprints,
+  trees
 };
+if (TILE) {
+  // Buildings and trees go to tiles by centroid. Tile (i, j) covers
+  // x in [x0 + i*size, x0 + (i+1)*size), z likewise; `tiles.items` lists the non-empty ones.
+  const key = basename(outPath).replace(/\.json$/, '');
+  const dir = join(dirname(outPath), key);
+  rmSync(dir, { recursive: true, force: true });
+  mkdirSync(dir, { recursive: true });
+  const x0 = Math.floor(CLIP.x0), z0 = Math.floor(CLIP.z0);
+  const nx = Math.ceil((CLIP.x1 - x0) / TILE), nz = Math.ceil((CLIP.z1 - z0) / TILE);
+  const tiles = new Map();
+  const tileOf = (x, z) => {
+    const i = Math.min(nx - 1, Math.max(0, Math.floor((x - x0) / TILE))), j = Math.min(nz - 1, Math.max(0, Math.floor((z - z0) / TILE)));
+    const k = i + '_' + j;
+    if (!tiles.has(k)) tiles.set(k, { i, j, footprints: [], trees: [] });
+    return tiles.get(k);
+  };
+  for (const fp of footprints) {
+    let cx = 0, cz = 0;
+    const n = fp.p.length / 2;
+    for (let q = 0; q < fp.p.length; q += 2) { cx += fp.p[q]; cz += fp.p[q + 1]; }
+    tileOf(cx / n, cz / n).footprints.push(fp);
+  }
+  for (const t of trees) tileOf(t[0], t[1]).trees.push(t);
+  const items = [];
+  for (const [k, t] of [...tiles].sort()) {
+    const body = JSON.stringify({ format: 'mellow-city-tile/1', tile: [t.i, t.j], footprints: t.footprints, trees: t.trees });
+    writeFileSync(join(dir, k + '.json'), body);
+    items.push({ i: t.i, j: t.j, file: key + '/' + k + '.json', footprints: t.footprints.length, trees: t.trees.length, bytes: body.length });
+  }
+  map.tiles = { size: TILE, x0, z0, nx, nz, items };
+  delete map.footprints;
+  delete map.trees;
+}
+if (flags.overture) map.attribution += ' Building outlines also from Overture Maps (Google Open Buildings, CC BY 4.0 / ODbL; Microsoft ML Buildings, ODbL).';
 mkdirSync(dirname(outPath), { recursive: true });
 writeFileSync(outPath, JSON.stringify(map));
 const types = {};
 Object.values(NODES).forEach(n => { types[n[2]] = (types[n[2]] || 0) + 1; });
 const etypes = {};
 EDGES.forEach(e => { etypes[e[3]] = (etypes[e[3]] || 0) + 1; });
+console.log({ overtureAdded, overtureSkipped, trees: trees.length, water: water.length, waterways: waterways.length, tiles: map.tiles ? map.tiles.items.length : 0 });
 console.log({ nodes: Object.keys(NODES).length, nodeTypes: types, edges: EDGES.length, edgeTypes: etypes, buildings: buildings.length, bSkipped, footprints: footprints.length, styled: footprints.filter(f => f.s).length, parks: parks.length, pois: POIS.length, spawn, ext });
 console.log('POIs:', POIS.map(p => p.name).join(' | '));

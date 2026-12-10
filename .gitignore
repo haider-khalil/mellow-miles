@@ -6,3 +6,4 @@ assets/models/vehicles/raw/
 assets/textures/city/src/
 .preview/
 tools/osm/*.osm
+tools/osm/*.geojson

@@ -13,7 +13,10 @@ export async function createCityPhysics(network) {
 
   const staticBody = world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
   staticBody.userData = { tag: 'static-city' };
-  for (const c of network.rapierColliders || []) {
+  // network collider -> Rapier collider, so streamed map tiles can take theirs away again
+  const staticColliders = new Map();
+  function addStatic(c) {
+    if (staticColliders.has(c)) return;
 
     let halfHeight = Math.max(0.25, (c.y1 - c.y0) * 0.5);
     let cy = c.y0 + halfHeight;
@@ -54,7 +57,16 @@ export async function createCityPhysics(network) {
         w: Math.cos(yaw * 0.5)
       });
     }
+    staticColliders.set(c, collider);
   }
+  function removeStatic(c) {
+    const collider = staticColliders.get(c);
+    if (!collider) return;
+    colliderTags.delete(collider.handle);
+    world.removeCollider(collider, false);
+    staticColliders.delete(c);
+  }
+  for (const c of network.rapierColliders || []) addStatic(c);
 
   let player = null;
   let playerCollider = null;
@@ -247,6 +259,9 @@ export async function createCityPhysics(network) {
     syncAndStep,
     syncTraffic,
     dispose,
+    // streamed map tiles: lists of network colliders (see City.removeColliders)
+    addColliders(list) { list.forEach(addStatic); },
+    removeColliders(list) { list.forEach(removeStatic); },
     get world() { return world; },
     get player() { return player; },
     get playerCollider() { return playerCollider; },

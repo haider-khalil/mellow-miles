@@ -508,6 +508,32 @@
         defaultWeather: 'golden',
         landmarks: []
       },
+      // 4 × 4 km of central Lahore, streamed in 1 km tiles (OSM + Overture outlines, assets/maps/lahore-centre/)
+      lahore_centre: {
+        country: 'Pakistan',
+        city: 'Lahore',
+        lat: 31.558,
+        lon: 74.3296,
+        name: 'Lahore: Central Lahore 3D',
+        lahoreType: 'city',
+        cityMap: 'lahore-centre',
+        roadWidth: 14,
+        shoulderWidth: 18,
+        roadColor: 0x3a3d44,
+        shoulderColor: 0x6b7280,
+        lineColor: 0xf8fafc,
+        edgeLineColor: 0xfacc15,
+        groundColor: 0x8d7b62,
+        groundAltColor: 0x857359,
+        mountainColor: 0x6b5a45,
+        snowCapColor: 0xe7e5e4,
+        treeTrunk: 0x5a3d25,
+        treeFoliage: [0x3f7d2c, 0x2f6b3a, 0x4d7c0f],
+        treeType: 'banyan',
+        waterEnabled: false,
+        defaultWeather: 'golden',
+        landmarks: []
+      },
       lahore_androon: {
         country: 'Pakistan',
         city: 'Lahore',
@@ -2953,6 +2979,20 @@
           return r.json();
         })
         .then(map => {
+          if (!map.tiles) return map;
+          // Tiled map: fetch the tiles around the spawn with it, so the first frame has buildings;
+          // the rest stream in while driving (MellowCity world.updateLod)
+          map._base = 'assets/maps/';
+          map._tileData = {};
+          const { size, x0, z0, items } = map.tiles;
+          const near = items.filter(t => Math.hypot(
+            Math.max(x0 + t.i * size - map.spawn.x, 0, map.spawn.x - x0 - (t.i + 1) * size),
+            Math.max(z0 + t.j * size - map.spawn.z, 0, map.spawn.z - z0 - (t.j + 1) * size)) < 250);
+          return Promise.all(near.map(t => fetch(map._base + t.file)
+            .then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); })
+            .then(data => { map._tileData[t.i + '_' + t.j] = data; }))).then(() => map);
+        })
+        .then(map => {
           cityMaps[key] = map;
           if (wantedCityMap() === key && !cityWorld) applyBiome(currentBiomeKey);
         })
@@ -3061,6 +3101,11 @@
         if (cityWorld !== physicsWorld) { physics.dispose(); return; }
         cityPhysics = physics;
         cityPhysicsReady = true;
+        // streamed map tiles add and remove their building colliders as the car moves
+        physicsWorld.onTileColliders = (added, removed) => {
+          if (removed.length) physics.removeColliders(removed);
+          if (added.length) physics.addColliders(added);
+        };
       }).catch(error => {
         console.error('[Mellow Miles Rapier] City physics failed to initialize.', error);
       });
@@ -4990,6 +5035,7 @@
     };
 
     let cityLodTimer = 0;
+    let menuTileTimer = 0;
     function updateCityTraffic(dt) {
       trafficSignalGroup.visible = false;
       activeTrafficSignalZ = null;
@@ -5815,6 +5861,9 @@
     try {
       const saved = sessionStorage.getItem('mellowMilesRoute');
       if (saved && BIOMES[saved]) startRoute = saved;
+      // ?route=<key> opens a route directly (shareable links, e.g. ?route=lahore_centre)
+      const urlRoute = new URLSearchParams(location.search).get('route');
+      if (!saved && urlRoute && BIOMES[urlRoute]) startRoute = urlRoute;
       skipWelcome = sessionStorage.getItem('mellowMilesSkipWelcome') === '1';
       sessionStorage.removeItem('mellowMilesRoute');
       sessionStorage.removeItem('mellowMilesSkipWelcome');
@@ -5884,6 +5933,13 @@
         updateMissionState(rawDt);
         updateRainParticles(rawDt);
         updateCamera(rawDt);
+      } else if (isCityMode() && cityWorld.updateLod) {
+        // Behind the menu or pause screen, keep streaming map tiles in so the city fills in
+        menuTileTimer -= rawDt;
+        if (menuTileTimer <= 0) {
+          menuTileTimer = 0.5;
+          cityWorld.updateLod(camera.position.x, camera.position.z);
+        }
       }
 
       // Render side radar at 30Hz to keep main 3D canvas locked at silky 60+ FPS
