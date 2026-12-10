@@ -1218,8 +1218,289 @@ body #btn-cruise[aria-pressed='true'] #cruise-state { color: var(--mm-green); }
 }
 
 /* ==========================================================================
-   Analog / Gran Turismo Tachometer Cluster HUD
+   Mellow Miles — Unified Next-Gen Horizon UI/UX Design System
    ========================================================================== */
+:root {
+  --ux-surface: rgba(10, 15, 24, 0.72);
+  --ux-surface-strong: rgba(10, 15, 24, 0.92);
+  --ux-border: rgba(255, 255, 255, 0.14);
+  --ux-border-hi: rgba(56, 189, 248, 0.42);
+  --ux-mint: #34d399;
+  --ux-sky: #38bdf8;
+  --ux-amber: #fbbf24;
+  --ux-rose: #fb7185;
+}
+
+/* ---- Settings Modal Tabs ---- */
+.mm-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 4px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--ux-border);
+}
+
+.mm-tab-btn {
+  height: 34px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--mm-silver);
+  font: 600 11.5px/1 var(--mm-body);
+  cursor: pointer;
+  transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+.mm-tab-btn:hover {
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.mm-tab-btn.active {
+  color: #061018;
+  background: linear-gradient(135deg, var(--ux-mint), var(--ux-sky));
+  font-weight: 700;
+}
+
+.mm-tab-panel.hidden {
+  display: none !important;
+}
+
+/* ---- Unified Top Bar ---- */
+body > header.fixed {
+  display: grid !important;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  padding: 12px 18px;
+  gap: 12px;
+  background: linear-gradient(180deg, rgba(6, 10, 18, 0.65) 0%, rgba(6, 10, 18, 0) 100%) !important;
+}
+
+body > header .topbar-wing-left { justify-self: start; }
+body > header .topbar-wing-right { justify-self: end; }
+
+body > header .topbar-brand-chip {
+  height: 36px;
+  padding: 0 13px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  border-radius: 999px;
+  background: var(--ux-surface);
+  border: 1px solid var(--ux-border);
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+}
+
+body > header .topbar-live-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ux-mint);
+  box-shadow: 0 0 10px rgba(52, 211, 153, 0.7);
+}
+
+body > header .topbar-brand-text {
+  font-family: var(--mm-display);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #ffffff;
+}
+
+body > header .topbar-brand-text span {
+  margin-left: 3px;
+  color: var(--ux-mint);
+}
+
+body > header .topbar-hex-btn,
+body > header .topbar-action-btn {
+  height: 36px;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: var(--ux-surface);
+  border: 1px solid var(--ux-border);
+  color: rgba(255, 255, 255, 0.88);
+  font-size: 11.5px;
+  font-weight: 600;
+  backdrop-filter: blur(16px) saturate(160%);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  transition: background-color 160ms ease, border-color 160ms ease, transform 160ms ease, color 160ms ease;
+}
+
+body > header .topbar-hex-btn {
+  width: 36px;
+  min-width: 36px;
+  padding: 0;
+}
+
+body > header .topbar-action-btn {
+  padding: 0 12px;
+  gap: 6px;
+}
+
+body > header .topbar-hex-btn:hover,
+body > header .topbar-action-btn:hover {
+  color: #ffffff;
+  background: rgba(20, 30, 46, 0.85);
+  border-color: var(--ux-border-hi);
+  transform: translateY(-1px);
+}
+
+body > header .topbar-action-accent {
+  background: linear-gradient(135deg, rgba(52, 211, 153, 0.2), rgba(56, 189, 248, 0.16));
+  border-color: rgba(52, 211, 153, 0.45);
+}
+
+body > header .topbar-route-kicker {
+  font: 700 8.5px/1 var(--mm-mono);
+  letter-spacing: 0.12em;
+  color: var(--ux-mint);
+}
+
+body > header .topbar-route-name {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+body > header .topbar-route-btn[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+body > header .hide-touch.hide-laptop {
+  height: auto !important;
+  min-height: 0 !important;
+  line-height: 1;
+}
+
+/* Center Nitro Bar */
+body > header .a8-nitro-hud {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: clamp(200px, 22vw, 300px);
+}
+
+body > header .a8-nitro-header {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 6px;
+}
+
+body > header .a8-nitro-label {
+  font: 700 9.5px/1 var(--mm-mono);
+  letter-spacing: 0.14em;
+  color: var(--ux-sky);
+}
+
+body > header .a8-nitro-key {
+  font: 700 8.5px/1 var(--mm-mono);
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #e0f2fe;
+}
+
+body > header .a8-nitro-track {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ux-surface);
+  border: 1px solid var(--ux-border);
+  backdrop-filter: blur(12px);
+}
+
+body > header .a8-nitro-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--ux-mint) 0%, var(--ux-sky) 60%, var(--ux-amber) 100%);
+  box-shadow: 0 0 12px rgba(56, 189, 248, 0.55);
+  transition: width 75ms linear;
+}
+
+body > header .a8-nitro-segments {
+  display: none;
+}
+
+/* Route Popover */
+body > header #route-pills-bar.route-popover {
+  position: absolute;
+  top: calc(100% + 10px);
+  left: 0;
+  z-index: 40;
+  width: min(460px, 90vw);
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: 16px;
+  background: var(--ux-surface-strong);
+  border: 1px solid var(--ux-border);
+  backdrop-filter: blur(20px) saturate(160%);
+  -webkit-backdrop-filter: blur(20px) saturate(160%);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+}
+
+body > header #route-pills-bar.route-popover.hidden {
+  display: none !important;
+}
+
+body > header .route-popover-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+body > header .route-popover-section .route-strip-label {
+  border-right: none;
+  padding: 0 2px;
+  font-size: 9px;
+  color: var(--ux-mint);
+}
+
+body > header .route-popover-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+body > header #route-pills-bar .biome-btn {
+  height: 32px;
+  min-height: 32px;
+  padding: 0 10px;
+  border-radius: 8px;
+  font-size: 11px;
+  font-weight: 600;
+  text-align: left;
+  justify-content: flex-start;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.86);
+}
+
+body > header #route-pills-bar .biome-btn.active,
+body > header #route-pills-bar .biome-btn.active:hover {
+  color: #061018;
+  background: linear-gradient(135deg, var(--ux-mint), var(--ux-sky));
+  border-color: transparent;
+  font-weight: 700;
+}
+
+/* ---- Bottom-Right Analog Gauge Cluster & Bottom-Left Minimap ---- */
 body .hud-main {
   display: flex;
   flex-direction: row-reverse;
@@ -1228,16 +1509,18 @@ body .hud-main {
   width: auto;
   min-height: 0;
   padding: 10px 14px;
-  border-radius: 18px;
-  background: rgba(16, 24, 32, 0.94);
-  border: 1px solid var(--mm-line-strong);
-  box-shadow: 0 18px 44px rgba(4, 9, 12, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  border-radius: 20px;
+  background: var(--ux-surface) !important;
+  border: 1px solid var(--ux-border) !important;
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.36) !important;
 }
 
 body .hud-dial {
   position: relative;
-  width: 152px;
-  height: 152px;
+  width: 148px;
+  height: 148px;
   flex: 0 0 auto;
   display: grid;
   place-items: center;
@@ -1249,17 +1532,14 @@ body .hud-dial-svg {
   display: block;
 }
 
-body #hud-speed-arc {
-  transition: stroke-dashoffset 80ms linear;
+body .hud-dial svg circle:first-child {
+  fill: rgba(8, 13, 22, 0.55);
+  stroke: rgba(255, 255, 255, 0.12);
 }
 
-body #hud-nitro-arc {
-  transition: stroke-dashoffset 100ms linear;
-}
-
-body #hud-speed-needle {
-  transition: transform 80ms linear;
-}
+body #hud-speed-arc { transition: stroke-dashoffset 80ms linear; }
+body #hud-nitro-arc { transition: stroke-dashoffset 100ms linear; }
+body #hud-speed-needle { transition: transform 80ms linear; }
 
 body .hud-dial-center {
   position: absolute;
@@ -1275,25 +1555,26 @@ body .hud-dial-center {
 body .hud-dial-center #hud-speed {
   font-size: 38px;
   line-height: 0.95;
-  letter-spacing: -0.06em;
-  color: var(--mm-ivory);
+  letter-spacing: -0.05em;
+  color: #ffffff;
 }
 
 body .hud-dial-center .hud-speed-unit {
   margin-top: 2px;
   font-size: 8px;
   letter-spacing: 0.14em;
-  color: var(--mm-muted);
+  color: rgba(255, 255, 255, 0.55);
 }
 
 body .hud-dial-gear {
   margin-top: 6px;
-  padding: 2px 8px;
+  padding: 2px 9px;
   border-radius: 999px;
-  background: rgba(142, 170, 152, 0.14);
-  border: 1px solid rgba(142, 170, 152, 0.35);
-  color: var(--mm-green);
+  background: rgba(52, 211, 153, 0.16);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  color: var(--ux-mint);
   font-size: 11px;
+  font-weight: 700;
   line-height: 1.2;
 }
 
@@ -1304,15 +1585,10 @@ body .hud-telemetry-stack {
   align-items: center;
 }
 
-body .hud-telemetry-stack .hud-metric,
-body .hud-telemetry-stack .hud-boost {
+body .hud-telemetry-stack .hud-metric {
   padding: 4px 8px;
-  border-left: 2px solid var(--mm-line);
+  border-left: 2px solid var(--ux-border);
   gap: 3px;
-}
-
-body .hud-telemetry-stack .hud-boost {
-  grid-column: 1 / -1;
 }
 
 body .hud-telemetry-stack #btn-cruise {
@@ -1323,19 +1599,81 @@ body .hud-telemetry-stack #btn-cruise {
   justify-content: space-between;
   min-height: 30px;
   padding: 0 10px;
+  border-radius: 999px;
+}
+
+body #city-nav-hud > div,
+body #mission-hud > div:first-child,
+body #minimap-panel,
+body #bottom-hud #vehicle-bar {
+  background: var(--ux-surface) !important;
+  border: 1px solid var(--ux-border) !important;
+  backdrop-filter: blur(18px) saturate(160%);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.32) !important;
+}
+
+body #minimap-panel {
+  border-radius: 16px;
+}
+
+body #bottom-hud #vehicle-bar {
+  border-radius: 999px;
+  padding: 4px 6px;
+}
+
+body #vehicle-bar .vehicle-btn {
+  border-radius: 999px;
+}
+
+body #vehicle-bar .vehicle-btn.active,
+body #vehicle-bar .vehicle-btn.active:hover {
+  color: #061018;
+  background: linear-gradient(135deg, var(--ux-mint), var(--ux-sky));
+  border-color: transparent;
+  font-weight: 700;
+  box-shadow: none;
+}
+
+body #mission-hud > div:first-child {
+  height: 36px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+}
+
+body #mission-hud #hud-pkr {
+  color: var(--ux-amber);
+  font-weight: 700;
+}
+
+body #city-nav-hud > div {
+  width: 246px;
+  padding: 12px;
+  border-radius: 16px;
 }
 
 @media (min-width: 701px) {
+  body:not(.touch-ui) #city-nav-hud {
+    top: 62px !important;
+    left: 18px !important;
+  }
+
+  body:not(.touch-ui) #mission-hud {
+    top: 62px !important;
+    right: 18px !important;
+  }
+
   body:not(.touch-ui) #minimap-panel {
-    left: 16px;
+    left: 18px;
     right: auto;
-    bottom: 16px;
+    bottom: 18px;
   }
 
   body:not(.touch-ui) #bottom-hud {
     left: auto;
-    right: 16px;
-    bottom: 16px;
+    right: 18px;
+    bottom: 18px;
     width: auto;
     max-width: min(560px, calc(100vw - 250px));
     align-items: flex-end;
@@ -1348,7 +1686,136 @@ body .hud-telemetry-stack #btn-cruise {
   }
 }
 
+/* ---- Welcome Screen & Modals Unified Horizon Glass ---- */
+body #welcome-modal {
+  background: radial-gradient(circle at 22% 28%, rgba(52, 211, 153, 0.14), rgba(6, 10, 18, 0.82) 55%, rgba(6, 10, 18, 0.94));
+}
+
+body .welcome-shell {
+  background: var(--ux-surface-strong);
+  border: 1px solid var(--ux-border);
+  border-radius: 22px;
+  box-shadow: 0 34px 90px rgba(0, 0, 0, 0.65);
+}
+
+body .welcome-side {
+  background: rgba(16, 24, 38, 0.65);
+  border-left: 1px solid var(--ux-border);
+}
+
+body .mm-hero-badge {
+  color: var(--ux-mint);
+  background: rgba(52, 211, 153, 0.14);
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  border-radius: 12px;
+}
+
+body .mm-eyebrow { color: var(--ux-mint); }
+body .mm-eyebrow::after { background: linear-gradient(90deg, var(--ux-mint), var(--ux-sky)); }
+body .mm-title span { color: var(--ux-mint); }
+body .welcome-live-mark { background: var(--ux-mint); box-shadow: 0 0 10px var(--ux-mint); }
+
+body #btn-start {
+  color: #061018;
+  background: linear-gradient(135deg, var(--ux-mint) 0%, var(--ux-sky) 100%);
+  border-color: transparent;
+  border-radius: 12px;
+  font-weight: 700;
+  box-shadow: 0 10px 28px rgba(52, 211, 153, 0.28);
+}
+
+body #btn-start:not(:disabled):hover {
+  filter: brightness(1.06);
+  box-shadow: 0 14px 34px rgba(56, 189, 248, 0.36);
+}
+
+body .welcome-secondary {
+  border-color: var(--ux-border);
+  border-radius: 12px;
+}
+
+body .welcome-secondary:hover {
+  border-color: var(--ux-border-hi);
+  background: rgba(56, 189, 248, 0.08);
+}
+
+body .welcome-secondary span { color: var(--ux-mint); }
+
+body #settings-modal > div,
+body #map3d-modal > div,
+body #worldmap-modal > div,
+body #city-nav-picker > div,
+body #mm-board > div,
+body #mm-result > div {
+  background: var(--ux-surface-strong);
+  border: 1px solid var(--ux-border);
+  border-radius: 20px;
+}
+
+body #settings-modal > div::before,
+body #map3d-modal > div::before,
+body #worldmap-modal > div::before,
+body #city-nav-picker > div::before,
+body #mm-board > div::before,
+body #mm-result > div::before {
+  background: linear-gradient(90deg, transparent, var(--ux-mint), var(--ux-sky), transparent);
+}
+
+body #settings-modal h3 > span:first-child,
+body #map3d-modal h3 > span:first-child,
+body #worldmap-modal h3 > span:first-child {
+  background: var(--ux-mint);
+}
+
+body .garage-vehicle-picker .vehicle-btn.active,
+body .garage-vehicle-picker .vehicle-btn.active:hover,
+body .weather-btn.active,
+body .radio-btn.active {
+  color: #061018;
+  background: linear-gradient(135deg, var(--ux-mint), var(--ux-sky));
+  border-color: transparent;
+  font-weight: 700;
+}
+
+body #settings-modal input[type='checkbox']:checked {
+  background: var(--ux-mint);
+  border-color: var(--ux-mint);
+}
+
+body input[type='range']::-webkit-slider-thumb {
+  background: var(--ux-mint);
+  box-shadow: 0 0 0 1px var(--ux-mint);
+}
+
+body #city-nav-pick {
+  color: #061018;
+  background: linear-gradient(135deg, var(--ux-mint), var(--ux-sky));
+  border-color: transparent;
+  font-weight: 700;
+}
+
+body #location-banner > div,
+body #event-toast,
+body #boot-loader {
+  background: var(--ux-surface-strong);
+  border: 1px solid var(--ux-border);
+  backdrop-filter: blur(16px);
+}
+
 @media (max-width: 700px) {
+  body > header.fixed {
+    grid-template-columns: 1fr auto;
+    padding: 8px 10px;
+  }
+
+  body > header .a8-nitro-hud {
+    display: none;
+  }
+
+  .mm-tabs {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
   body .hud-main {
     gap: 8px;
     padding: 8px 10px;
@@ -1382,447 +1849,239 @@ body .hud-telemetry-stack #btn-cruise {
 }
 
 /* ==========================================================================
-   Asphalt 8: Airborne Inspired Arcade HUD & Top Bar
+   game-ui-ux Compliance: Safe Areas, Ultrawide Anchors, Focus & Contrast
    ========================================================================== */
+/* Safe-area insets on all corner-anchored HUD regions */
 body > header.fixed {
-  display: grid !important;
-  grid-template-columns: 1fr auto 1fr;
-  align-items: center;
-  padding: 10px 18px;
-  gap: 12px;
-  background: linear-gradient(180deg, rgba(4, 8, 16, 0.78) 0%, rgba(4, 8, 16, 0) 100%) !important;
+  padding-top: max(12px, env(safe-area-inset-top));
+  padding-left: max(18px, env(safe-area-inset-left));
+  padding-right: max(18px, env(safe-area-inset-right));
 }
 
-body > header .topbar-wing-left {
-  justify-self: start;
+@media (min-width: 701px) {
+  body:not(.touch-ui) #city-nav-hud {
+    top: calc(62px + env(safe-area-inset-top)) !important;
+    left: max(18px, env(safe-area-inset-left)) !important;
+  }
+
+  body:not(.touch-ui) #mission-hud {
+    top: calc(62px + env(safe-area-inset-top)) !important;
+    right: max(18px, env(safe-area-inset-right)) !important;
+  }
+
+  body:not(.touch-ui) #minimap-panel {
+    left: max(18px, env(safe-area-inset-left));
+    bottom: max(18px, env(safe-area-inset-bottom));
+  }
+
+  body:not(.touch-ui) #bottom-hud {
+    right: max(18px, env(safe-area-inset-right));
+    bottom: max(18px, env(safe-area-inset-bottom));
+  }
 }
 
-body > header .topbar-wing-right {
-  justify-self: end;
+/* Distinct keyboard / gamepad focus ring separate from hover */
+body button:focus-visible,
+body a:focus-visible,
+body summary:focus-visible,
+body select:focus-visible,
+body input:focus-visible,
+body .mm-tab-btn:focus-visible {
+  outline: 2px solid var(--ux-sky) !important;
+  outline-offset: 2px !important;
+  box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.22);
 }
 
-body > header .topbar-brand-chip {
-  height: 34px;
-  padding: 0 13px;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  border-radius: 4px;
-  transform: skewX(-12deg);
-  background: linear-gradient(135deg, rgba(0, 229, 255, 0.16), rgba(8, 14, 26, 0.88));
-  border: 1px solid rgba(0, 229, 255, 0.45);
-  border-left: 3px solid #00e5ff;
-  box-shadow: 0 0 16px rgba(0, 229, 255, 0.18);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-}
-
-body > header .topbar-brand-chip > * {
-  transform: skewX(12deg);
-}
-
-body > header .topbar-live-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: #00e5ff;
-  box-shadow: 0 0 10px #00e5ff;
-}
-
-body > header .topbar-brand-text {
-  font-family: var(--mm-display);
-  font-size: 12px;
-  font-weight: 800;
-  font-style: italic;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: #ffffff;
-}
-
-body > header .topbar-brand-text span {
-  margin-left: 4px;
-  color: #00e5ff;
-}
-
-body > header .topbar-hex-btn,
-body > header .topbar-action-btn {
-  height: 34px;
-  min-height: 34px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 4px;
-  transform: skewX(-12deg);
-  background: rgba(8, 14, 26, 0.82);
-  border: 1px solid rgba(0, 229, 255, 0.25);
-  color: rgba(255, 255, 255, 0.88);
-  font-size: 11px;
-  font-weight: 700;
-  font-style: italic;
-  letter-spacing: 0.04em;
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
-}
-
-body > header .topbar-hex-btn > *,
-body > header .topbar-action-btn > * {
-  transform: skewX(12deg);
-}
-
-body > header .topbar-hex-btn {
-  width: 34px;
-  min-width: 34px;
-  padding: 0;
-}
-
-body > header .topbar-action-btn {
-  padding: 0 12px;
-  gap: 6px;
-}
-
-body > header .topbar-hex-btn:hover,
-body > header .topbar-action-btn:hover {
-  color: #ffffff;
-  background: rgba(0, 229, 255, 0.18);
-  border-color: #00e5ff;
-  box-shadow: 0 0 14px rgba(0, 229, 255, 0.28);
-  transform: skewX(-12deg) translateY(-1px);
-}
-
-body > header .topbar-action-accent {
-  background: linear-gradient(135deg, rgba(255, 46, 147, 0.22), rgba(8, 14, 26, 0.88));
-  border-color: rgba(255, 46, 147, 0.55);
-}
-
-body > header .topbar-action-accent:hover {
-  background: rgba(255, 46, 147, 0.28);
-  border-color: #ff2e93;
-  box-shadow: 0 0 14px rgba(255, 46, 147, 0.35);
-}
-
-body > header .topbar-route-kicker {
-  font: 800 8.5px/1 var(--mm-mono);
-  letter-spacing: 0.12em;
-  color: #ffb800;
-}
-
-body > header .topbar-route-name {
-  font-size: 11px;
-  font-weight: 700;
-  color: #ffffff;
-}
-
-body > header .topbar-route-btn[aria-expanded='true'] svg {
-  transform: skewX(12deg) rotate(180deg);
-}
-
-body > header .hide-touch.hide-laptop {
-  height: auto !important;
-  min-height: 0 !important;
-  line-height: 1;
-}
-
-/* Iconic Asphalt 8 Top-Center Segmented Nitro Bar */
-body > header .a8-nitro-hud {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 3px;
-  width: clamp(210px, 24vw, 320px);
-}
-
-body > header .a8-nitro-header {
-  width: 100%;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 0 6px;
-}
-
-body > header .a8-nitro-label {
-  font-family: var(--mm-display);
+/* Accessibility contrast (>= 4.5:1) & readable minimum sizing */
+body .hud-caption {
   font-size: 10px;
-  font-weight: 800;
-  font-style: italic;
-  letter-spacing: 0.16em;
-  color: #00e5ff;
-  text-shadow: 0 0 8px rgba(0, 229, 255, 0.6);
+  color: #cbd5e1;
 }
 
-body > header .a8-nitro-key {
-  font: 700 9px/1 var(--mm-mono);
-  padding: 1px 5px;
-  border-radius: 3px;
-  background: rgba(0, 229, 255, 0.18);
-  border: 1px solid rgba(0, 229, 255, 0.45);
-  color: #e0faff;
+body .hud-metric > span:last-child {
+  font-size: 13px;
+  color: #f8fafc;
 }
 
-body > header .a8-nitro-track {
-  position: relative;
-  width: 100%;
-  height: 12px;
-  overflow: hidden;
-  transform: skewX(-18deg);
-  background: rgba(8, 14, 26, 0.85);
-  border: 1.5px solid rgba(0, 229, 255, 0.55);
-  box-shadow: 0 0 18px rgba(0, 229, 255, 0.22), inset 0 2px 4px rgba(0, 0, 0, 0.6);
+body .mm-tab-btn {
+  font-size: 12px;
 }
 
-body > header .a8-nitro-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #0099ff 0%, #00e5ff 55%, #ffb800 100%);
-  box-shadow: 0 0 14px rgba(0, 229, 255, 0.75);
-  transition: width 75ms linear;
+body #settings-modal .text-white\/55,
+body #settings-modal .text-white\/60,
+body .welcome-description {
+  color: #cbd5e1 !important;
 }
 
-body > header .a8-nitro-segments {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  pointer-events: none;
+body #city-nav-text {
+  color: #e2e8f0;
+  font-size: 12px;
 }
 
-body > header .a8-nitro-segments span {
-  border-right: 2px solid rgba(6, 10, 18, 0.85);
-}
-
-body > header .a8-nitro-segments span:last-child {
-  border-right: none;
-}
-
-/* Route Popover */
-body > header #route-pills-bar.route-popover {
-  position: absolute;
-  top: calc(100% + 10px);
-  left: 0;
-  z-index: 40;
-  width: min(460px, 90vw);
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  border-radius: 8px;
-  background: rgba(8, 14, 26, 0.94);
-  border: 1px solid rgba(0, 229, 255, 0.4);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
-}
-
-body > header #route-pills-bar.route-popover.hidden {
-  display: none !important;
-}
-
-body > header .route-popover-section {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-body > header .route-popover-section .route-strip-label {
-  border-right: none;
-  padding: 0 2px;
-  font-size: 9px;
-  color: #00e5ff;
-}
-
-body > header .route-popover-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-}
-
-body > header #route-pills-bar .biome-btn {
-  height: 30px;
-  min-height: 30px;
-  padding: 0 10px;
-  border-radius: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  text-align: left;
-  justify-content: flex-start;
-  background: rgba(255, 255, 255, 0.05);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  color: rgba(255, 255, 255, 0.85);
-}
-
-body > header #route-pills-bar .biome-btn.active,
-body > header #route-pills-bar .biome-btn.active:hover {
-  color: #040810;
-  background: #00e5ff;
-  border-color: #00e5ff;
-  font-weight: 800;
-}
-
-/* Asphalt 8 Bottom-Left Radar, Bottom-Right Speed Pod, GPS & Mission */
-body:not(.touch-ui) #city-nav-hud {
-  top: 58px !important;
-  left: 18px !important;
-}
-
-body:not(.touch-ui) #mission-hud {
-  top: 58px !important;
-  right: 18px !important;
-}
-
-body #city-nav-hud > div,
-body #mission-hud > div:first-child,
-body #minimap-panel,
-body .hud-main,
-body #bottom-hud #vehicle-bar {
-  background: rgba(8, 14, 26, 0.84) !important;
-  border: 1px solid rgba(0, 229, 255, 0.34) !important;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 0 18px rgba(0, 229, 255, 0.08) !important;
-}
-
-body #minimap-panel {
-  border-radius: 8px;
-  border-bottom: 3px solid #00e5ff !important;
-}
-
-body .hud-main {
-  border-radius: 10px;
-  border-right: 3px solid #ff2e93 !important;
-}
-
-body .hud-dial-center #hud-speed {
-  font-style: italic;
-  color: #ffffff;
-  text-shadow: 0 0 14px rgba(0, 229, 255, 0.55);
-}
-
-body .hud-dial-gear {
-  background: rgba(0, 229, 255, 0.18);
-  border-color: rgba(0, 229, 255, 0.55);
-  color: #00e5ff;
-  font-style: italic;
-  font-weight: 800;
-}
-
-body #mission-hud #hud-pkr {
-  color: #ffb800;
-  font-weight: 800;
-  font-style: italic;
-}
-
-body #vehicle-bar .vehicle-btn.active,
-body #vehicle-bar .vehicle-btn.active:hover {
-  color: #040810;
-  background: #00e5ff;
-  border-color: #00e5ff;
-  font-weight: 800;
-}
-
-@media (max-width: 700px) {
+/* Ultrawide & compact laptop guard: keep vehicle bar wrapped cleanly without overflow */
+@media (min-width: 1800px) {
   body > header.fixed {
-    grid-template-columns: 1fr auto;
-    padding: 8px 10px;
-  }
-
-  body > header .a8-nitro-hud {
-    display: none;
+    padding-left: max(28px, env(safe-area-inset-left));
+    padding-right: max(28px, env(safe-area-inset-right));
   }
 }
 
-/* ==========================================================================
-   Full-Game Asphalt 8 Arcade Theme Pass (Welcome, Modals, Overlays, Touch)
-   ========================================================================== */
+/* Final art-direction pass: keep the original layouts, replace the later glass/gradient
+   overrides with the restrained obsidian, graphite and amber system. */
+:root {
+  --mm-night: #111418;
+  --mm-graphite: #20262d;
+  --mm-panel: rgba(17, 20, 24, 0.97);
+  --mm-panel-soft: rgba(32, 38, 45, 0.96);
+  --mm-ivory: #f0f1ed;
+  --mm-silver: #8c969f;
+  --mm-muted: #a4adb4;
+  --mm-gold: #dca84e;
+  --mm-gold-soft: rgba(220, 168, 78, 0.14);
+  --mm-green: #dca84e;
+  --ux-surface: rgba(17, 20, 24, 0.96);
+  --ux-surface-strong: rgba(17, 20, 24, 0.985);
+  --ux-border: rgba(140, 150, 159, 0.24);
+  --ux-border-hi: rgba(220, 168, 78, 0.62);
+  --ux-mint: #dca84e;
+  --ux-sky: #8c969f;
+  --ux-amber: #dca84e;
+  --ux-rose: #d65b50;
+}
+
+body .glass-pill,
+body .topbar-brand-chip,
+body .topbar-hex-btn,
+body .topbar-action-btn,
+body .a8-nitro-track,
+body #minimap-panel,
+body .hud-main {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
 body #welcome-modal {
-  background: radial-gradient(circle at 20% 30%, rgba(0, 229, 255, 0.14), rgba(4, 8, 16, 0.84) 55%, rgba(4, 8, 16, 0.94));
+  background: rgba(17, 20, 24, 0.72);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
 }
 
-body .welcome-shell {
-  background: rgba(8, 14, 26, 0.92);
-  border: 1px solid rgba(0, 229, 255, 0.35);
-  border-top: 3px solid #00e5ff;
-  border-radius: 12px;
-  box-shadow: 0 32px 90px rgba(0, 0, 0, 0.7), 0 0 40px rgba(0, 229, 255, 0.12);
-}
-
-body .welcome-side {
-  background: rgba(12, 20, 36, 0.72);
-  border-left: 1px solid rgba(0, 229, 255, 0.18);
-}
-
-body .mm-hero-badge {
-  color: #00e5ff;
-  background: rgba(0, 229, 255, 0.14);
-  border: 1px solid rgba(0, 229, 255, 0.45);
-  transform: skewX(-10deg);
-  border-radius: 6px;
-}
-
-body .mm-eyebrow {
-  color: #00e5ff;
-  font-style: italic;
-}
-
-body .mm-eyebrow::after {
-  background: linear-gradient(90deg, #00e5ff, #ff2e93);
-}
-
-body .mm-title {
-  font-style: italic;
-  text-shadow: 0 0 28px rgba(0, 229, 255, 0.25);
-}
-
-body .mm-title span {
-  color: #00e5ff;
-}
-
-body .welcome-live-mark {
-  background: #00e5ff;
-  box-shadow: 0 0 10px #00e5ff;
-}
-
-body #btn-start {
-  color: #040810;
-  background: linear-gradient(90deg, #00e5ff 0%, #38bdf8 100%);
-  border-color: #00e5ff;
-  border-radius: 6px;
-  font-weight: 800;
-  font-style: italic;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  box-shadow: 0 0 22px rgba(0, 229, 255, 0.35);
-}
-
-body #btn-start:not(:disabled):hover {
-  background: linear-gradient(90deg, #38bdf8 0%, #00e5ff 100%);
-  border-color: #ffffff;
-  box-shadow: 0 0 30px rgba(0, 229, 255, 0.55);
-}
-
-body .welcome-secondary {
-  border-color: rgba(0, 229, 255, 0.25);
-  border-radius: 6px;
-}
-
-body .welcome-secondary:hover {
-  border-color: #00e5ff;
-  background: rgba(0, 229, 255, 0.1);
-}
-
-body .welcome-secondary span {
-  color: #ff2e93;
-}
-
-/* Modals (Settings, 3D Map, World Map, Nav Picker, Missions) */
+body .welcome-shell,
 body #settings-modal > div,
 body #map3d-modal > div,
 body #worldmap-modal > div,
 body #city-nav-picker > div,
 body #mm-board > div,
 body #mm-result > div {
-  background: rgba(8, 14, 26, 0.95);
-  border: 1px solid rgba(0, 229, 255, 0.35);
+  background: var(--ux-surface-strong);
+  border-color: var(--ux-border);
   border-radius: 12px;
-  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.7), 0 0 32px rgba(0, 229, 255, 0.1);
+}
+
+body .welcome-shell { box-shadow: 0 28px 72px rgba(0, 0, 0, 0.52); }
+body .welcome-side { background: rgba(32, 38, 45, 0.72); }
+body .welcome-main { border-color: var(--ux-border); }
+body .mm-title span,
+body .welcome-secondary span,
+body .welcome-live-mark { color: var(--mm-gold); }
+body .welcome-live-mark { background: var(--mm-gold); box-shadow: none; }
+body .mm-hero-badge {
+  color: var(--mm-gold);
+  background: var(--mm-gold-soft);
+  border-color: rgba(220, 168, 78, 0.36);
+  border-radius: 9px;
+}
+
+body #btn-start,
+body #mm-res-more,
+body #btn-load-glb-url,
+body #city-nav-pick {
+  color: #111418;
+  background: var(--mm-gold);
+  border-color: var(--mm-gold);
+  border-radius: 7px;
+  box-shadow: none;
+}
+
+body #btn-start:not(:disabled):hover,
+body #mm-res-more:hover,
+body #btn-load-glb-url:hover,
+body #city-nav-pick:hover {
+  background: #e7b961;
+  border-color: #e7b961;
+  box-shadow: none;
+  filter: none;
+}
+
+body .mm-tab-btn.active,
+body > header #route-pills-bar .biome-btn.active,
+body > header #route-pills-bar .biome-btn.active:hover,
+body #vehicle-bar .vehicle-btn.active,
+body #vehicle-bar .vehicle-btn.active:hover,
+body .garage-vehicle-picker .vehicle-btn.active,
+body .garage-vehicle-picker .vehicle-btn.active:hover,
+body .weather-btn.active,
+body .radio-btn.active {
+  color: #111418;
+  background: var(--mm-gold);
+  border-color: var(--mm-gold);
+  box-shadow: none;
+}
+
+body > header .topbar-action-accent {
+  color: var(--mm-ivory);
+  background: rgba(220, 168, 78, 0.13);
+  border-color: rgba(220, 168, 78, 0.46);
+}
+
+body > header .a8-nitro-label,
+body > header .topbar-route-kicker,
+body > header .topbar-brand-text span,
+body .hud-dial-gear,
+body #hud-nitro-bar {
+  color: var(--mm-gold);
+}
+
+body > header .a8-nitro-fill {
+  background: var(--mm-gold);
+  box-shadow: none;
+}
+
+body .hud-dial-gear {
+  color: var(--mm-gold);
+  background: var(--mm-gold-soft);
+  border-color: rgba(220, 168, 78, 0.38);
+}
+
+body .hud-main,
+body #city-nav-hud > div,
+body #mission-hud > div:first-child,
+body #minimap-panel,
+body #bottom-hud #vehicle-bar {
+  background: rgba(17, 20, 24, 0.96) !important;
+  border-color: var(--ux-border) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.38) !important;
+}
+
+body .hud-rpm-fill,
+body .hud-cond-fill { background: var(--mm-gold); }
+
+body .hud-cond-row[data-condition='worn'] .hud-cond-fill { background: #e7b961; }
+body .hud-cond-row[data-condition='critical'] .hud-cond-fill { background: var(--mm-red); }
+body .hud-aware-chip[data-active='true'] .hud-aware-dot { background: var(--mm-gold); }
+body .hud-aware-chip[data-active='false'] .hud-aware-dot { background: var(--mm-muted); }
+body .hud-aware-chip { color: var(--mm-silver); }
+body .hud-aware-chip b { color: var(--mm-ivory); }
+
+body #settings-modal,
+body #map3d-modal,
+body #worldmap-modal,
+body #city-nav-picker,
+body #mm-board,
+body #mm-result {
+  background: rgba(8, 10, 12, 0.76);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
 
 body #settings-modal > div::before,
@@ -1831,140 +2090,106 @@ body #worldmap-modal > div::before,
 body #city-nav-picker > div::before,
 body #mm-board > div::before,
 body #mm-result > div::before {
-  background: linear-gradient(90deg, transparent, #00e5ff, #ff2e93, transparent);
+  background: linear-gradient(90deg, transparent, var(--mm-gold), transparent);
 }
 
-body #settings-modal h3 > span:first-child,
-body #map3d-modal h3 > span:first-child,
-body #worldmap-modal h3 > span:first-child {
-  background: #00e5ff;
-  box-shadow: 0 0 10px #00e5ff;
+body button:focus-visible,
+body a:focus-visible,
+body summary:focus-visible,
+body select:focus-visible,
+body input:focus-visible,
+body .mm-tab-btn:focus-visible {
+  outline-color: var(--mm-gold) !important;
+  box-shadow: 0 0 0 4px rgba(220, 168, 78, 0.2);
 }
 
-body .garage-vehicle-picker .vehicle-btn.active,
-body .garage-vehicle-picker .vehicle-btn.active:hover,
-body .weather-btn.active,
-body .radio-btn.active {
-  color: #040810;
-  background: #00e5ff;
-  border-color: #00e5ff;
-  font-weight: 800;
+body #pause-modal {
+  z-index: 60;
+  background: rgba(8, 10, 12, 0.76);
+  -webkit-backdrop-filter: blur(4px);
+  backdrop-filter: blur(4px);
 }
 
-body #settings-modal input[type='checkbox']:checked {
-  background: #00e5ff;
-  border-color: #00e5ff;
+.pause-shell {
+  width: min(100%, 520px);
+  max-height: min(90vh, 760px);
+  overflow: auto;
+  padding: clamp(20px, 4vw, 32px);
+  color: var(--mm-ivory);
+  background: var(--mm-night);
+  border: 1px solid var(--ux-border);
+  border-radius: 12px;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, 0.56);
+  animation: mm-rise 220ms var(--mm-ease) both;
 }
 
-body input[type='range']::-webkit-slider-thumb {
-  background: #00e5ff;
-  box-shadow: 0 0 8px rgba(0, 229, 255, 0.7);
+.pause-header,
+.pause-session,
+.pause-actions,
+.pause-btn {
+  display: flex;
 }
 
-body #city-nav-pick {
-  color: #040810;
-  background: #00e5ff;
-  border-color: #00e5ff;
-  font-weight: 800;
+.pause-header { align-items: flex-start; justify-content: space-between; gap: 16px; }
+.pause-kicker { color: var(--mm-gold); font: 700 10px/1.2 var(--mm-mono); letter-spacing: 0.15em; }
+.pause-heading { margin: 8px 0 0; color: var(--mm-ivory); font: 700 32px/1.05 var(--mm-display); letter-spacing: -0.035em; }
+.pause-badge {
+  display: inline-flex;
+  min-width: 42px;
+  min-height: 34px;
+  align-items: center;
+  justify-content: center;
+  color: var(--mm-silver);
+  background: var(--mm-graphite);
+  border: 1px solid var(--ux-border);
+  border-radius: 6px;
+  font: 600 10px var(--mm-mono);
 }
 
-/* Location Banner, Event Toast, Boot Loader & Touch Pedals */
-body #location-banner > div,
-body #event-toast,
-body #boot-loader {
-  background: rgba(8, 14, 26, 0.9);
-  border: 1px solid rgba(0, 229, 255, 0.45);
-  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45), 0 0 18px rgba(0, 229, 255, 0.18);
+.pause-session {
+  gap: 24px;
+  margin: 24px 0 18px;
+  padding: 14px 0;
+  border-top: 1px solid var(--ux-border);
+  border-bottom: 1px solid var(--ux-border);
 }
 
-body.touch-ui .touch-pedal {
-  background: rgba(8, 14, 26, 0.75);
-  border: 1px solid rgba(0, 229, 255, 0.35);
+.pause-session > div { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.pause-session span { color: var(--mm-muted); font: 600 9px/1 var(--mm-mono); letter-spacing: 0.1em; }
+.pause-session strong { overflow: hidden; color: var(--mm-ivory); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.pause-actions { flex-direction: column; gap: 7px; }
+
+.pause-btn {
+  width: 100%;
+  min-height: 46px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 14px;
+  color: var(--mm-ivory);
+  background: var(--mm-graphite);
+  border: 1px solid var(--ux-border);
+  border-radius: 7px;
+  font: 600 12px var(--mm-body);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
-body #touch-gas {
-  background: rgba(0, 229, 255, 0.22);
-  border-color: #00e5ff;
+.pause-btn:hover { background: #293039; border-color: var(--ux-border-hi); }
+.pause-btn kbd { min-width: 26px; height: 24px; color: var(--mm-silver); background: #171b20; }
+.pause-btn-primary { color: #111418; background: var(--mm-gold); border-color: var(--mm-gold); }
+.pause-btn-primary:hover { color: #111418; background: #e7b961; border-color: #e7b961; }
+.pause-btn-primary kbd { color: #111418; background: rgba(17, 20, 24, 0.12); border-color: rgba(17, 20, 24, 0.18); }
+.pause-btn-danger { color: #e3a099; }
+.pause-btn-danger:hover { color: #f0b5ae; background: rgba(214, 91, 80, 0.1); border-color: rgba(214, 91, 80, 0.42); }
+
+@media (max-width: 520px) {
+  .pause-shell { padding: 20px; }
+  .pause-heading { font-size: 27px; }
+  .pause-session { gap: 16px; }
 }
 
-body #touch-brake {
-  background: rgba(255, 46, 147, 0.22);
-  border-color: #ff2e93;
-}
-
-@media (max-width: 700px) {
-  body > header.fixed {
-    grid-template-columns: auto 1fr auto;
-    padding: 8px 10px;
-    gap: 6px;
-  }
-
-  body > header .topbar-island {
-    justify-self: center;
-    height: 36px;
-  }
-
-  body > header .topbar-hex-btn,
-  body > header .topbar-action-btn {
-    height: 34px;
-    min-height: 34px;
-  }
-}
-
-/* Top-left GPS card */
-body:not(.touch-ui) #city-nav-hud {
-  top: 60px !important;
-  left: 16px !important;
-}
-
-body #city-nav-hud > div {
-  width: 244px;
-  padding: 11px 12px;
-  border-radius: 14px;
-  background: rgba(16, 24, 32, 0.9);
-  border: 1px solid var(--mm-line-strong);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 14px 34px rgba(4, 9, 12, 0.38);
-}
-
-body #city-nav-icon {
-  width: 38px;
-  height: 38px;
-  border-radius: 10px;
-}
-
-body #city-nav-dist {
-  font-size: 20px;
-  line-height: 1.05;
-}
-
-body #city-nav-pick,
-body #city-nav-clear {
-  min-height: 32px;
-  border-radius: 8px;
-  font-size: 11px;
-}
-
-/* Top-right Mission / PKR pill */
-body:not(.touch-ui) #mission-hud {
-  top: 60px !important;
-  right: 16px !important;
-}
-
-body #mission-hud > div:first-child {
-  height: 36px;
-  min-height: 36px;
-  padding: 0 12px;
-  border-radius: 10px;
-  background: rgba(16, 24, 32, 0.9);
-  border: 1px solid var(--mm-line-strong);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 12px 28px rgba(4, 9, 12, 0.32);
-}
-
-body #mission-hud #hud-pkr {
-  color: var(--mm-gold);
-  font-weight: 700;
+@media (prefers-reduced-motion: reduce) {
+  .pause-shell { animation: none; }
 }

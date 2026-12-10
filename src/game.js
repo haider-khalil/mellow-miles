@@ -1357,11 +1357,15 @@
     let customGlbUrl = null;
     let customGlbYawOffset = 0;
     let trafficModels = null;
-    let cityMaterials = null;    // photographic city textures (src/city-materials.js)    // instanced real models for AI traffic (src/traffic-models.js)
+    let pendingTrafficModelEntries = null;   // traffic GLBs load after the first streets render
+    let cityMaterials = null;    // photographic city textures (src/city-materials.js)
     let vehicleRig = null;       // real GLB model rig (src/vehicle-models.js), null while the box model shows
+    let vehicleModelsDeferred = true;  // first-load: keep the ~1.7 MB car GLB off the boot critical path
     let vehicleBuildId = 0;
 
     const gltfLoader = typeof THREE.GLTFLoader === 'function' ? new THREE.GLTFLoader() : null;
+    // Model files are meshopt-compressed (see tools/ and README): the loader needs the decoder
+    if (gltfLoader && THREE.MeshoptDecoder) gltfLoader.setMeshoptDecoder(THREE.MeshoptDecoder);
 
     function addVehicleSignalLights() {
       turnSignalLights = [];
@@ -1899,12 +1903,29 @@
       updateGarageSpecs(vehicleKey);
 
       // Swap in the real 3D model once it has loaded (the box model stays as the fallback)
-      if (window.MellowVehicles && window.MellowVehicles.has(vehicleKey)) {
-        window.MellowVehicles.load(vehicleKey).then(template => {
-          if (buildId !== vehicleBuildId) return;   // player switched vehicle meanwhile
-          mountVehicleRig(template.instantiate({ paint: customPaintHex }));
-        }).catch(err => console.warn('[Mellow Miles vehicles] model failed, keeping box model:', err));
-      }
+      loadRealVehicleModel(vehicleKey, customPaintHex, buildId);
+    }
+
+    // After the welcome screen is usable, swap the placeholder box car for the real catalogue model.
+    function enableVehicleModels() {
+      if (!vehicleModelsDeferred) return;
+      vehicleModelsDeferred = false;
+      const customPaintHex = settings.customPaint === 'default'
+        ? null
+        : parseInt(settings.customPaint.replace('#', ''), 16);
+      loadRealVehicleModel(currentVehicleKey, customPaintHex);
+    }
+
+    // Loads the catalogue GLB for a vehicle and swaps it in when ready. Returns immediately;
+    // the procedural box model stays visible until the model arrives.
+    function loadRealVehicleModel(vehicleKey, customPaintHex, buildId) {
+      if (vehicleModelsDeferred) return;
+      if (!window.MellowVehicles || !window.MellowVehicles.has(vehicleKey)) return;
+      const id = buildId === undefined ? vehicleBuildId : buildId;
+      window.MellowVehicles.load(vehicleKey).then(template => {
+        if (id !== vehicleBuildId) return;   // player switched vehicle meanwhile
+        mountVehicleRig(template.instantiate({ paint: customPaintHex }));
+      }).catch(err => console.warn('[Mellow Miles vehicles] model failed, keeping box model:', err));
     }
 
     function mountVehicleRig(rig) {
@@ -2900,6 +2921,7 @@
     let cityMissions = null;
     let cityPhysics = null;
     let cityPhysicsReady = false;
+    let cityPhysicsStarted = false;
     let cityBuildFailed = false;
     let cityActive = false;
     let cityInitialTraffic = true;
@@ -2969,22 +2991,10 @@
         }, mapKey ? cityMaps[mapKey] : undefined);
         cityWorldMapKey = mapKey;
         cityPhysicsReady = false;
-        const physicsWorld = cityWorld;
-        import('./city-physics.js').then(({ createCityPhysics }) =>
-          createCityPhysics(physicsWorld.network)
-        ).then(physics => {
-          if (cityWorld !== physicsWorld) { physics.dispose(); return; }
-          cityPhysics = physics;
-          cityPhysicsReady = true;
-        }).catch(error => {
-          console.error('[Mellow Miles Rapier] City physics failed to initialize.', error);
-        });
+        cityPhysicsStarted = false;   // Rapier (~1.7 MB gzip) loads on Start Driving, not on boot
         cityWorld.group.visible = false;
         scene.add(cityWorld.group);
-        if (window.MellowCityMaterials) {
-          cityMaterials = window.MellowCityMaterials.create({ world: cityWorld, renderer });
-          cityMaterials.setWeather(currentWeatherKey, renderer.toneMappingExposure);
-        }
+        cityMaterials = null;   // ~2 MB of PBR photos stream in after Start Driving
         // The city is static: bake its matrices once instead of recomputing thousands every frame
         cityWorld.group.updateMatrixWorld(true);
         cityWorld.group.traverse(obj => {
@@ -2996,10 +3006,12 @@
           scene,
           extraCount: 14
         });
-        // Real vehicle models for traffic, drawn with instancing (src/traffic-models.js)
+        // Real vehicle models for traffic, drawn with instancing (src/traffic-models.js).
+        // Only create the renderer here; the ~11 MB of GLBs are fetched after the city is
+        // ready (see maybeLoadTrafficModels) so they don't slow down first paint.
         if (window.MellowTrafficModels) {
           trafficModels = window.MellowTrafficModels.create({ scene, camera });
-          trafficModels.setEntries(cityTraffic.pool);
+          pendingTrafficModelEntries = cityTraffic.pool;
         }
         cityNav = MellowCity.createNavigation(cityWorld, {
           THREE,
@@ -3035,6 +3047,44 @@
         cityMissions = null;
       }
       return cityWorld;
+    }
+
+    // Rapier + its wasm (4.3 MB JS, ~1.7 MB gzip) is only needed once the player actually
+    // drives, so it starts on the Start button instead of competing with the first city paint.
+    function initCityPhysics() {
+      if (cityPhysicsStarted || cityPhysicsReady || !cityWorld) return;
+      cityPhysicsStarted = true;
+      const physicsWorld = cityWorld;
+      import('./city-physics.js').then(({ createCityPhysics }) =>
+        createCityPhysics(physicsWorld.network)
+      ).then(physics => {
+        if (cityWorld !== physicsWorld) { physics.dispose(); return; }
+        cityPhysics = physics;
+        cityPhysicsReady = true;
+      }).catch(error => {
+        console.error('[Mellow Miles Rapier] City physics failed to initialize.', error);
+      });
+    }
+
+    // Photographic PBR textures are an upgrade on top of the procedural surfaces. The shader
+    // variants are prepared while the welcome screen is up (just 1×1 placeholder maps), but the
+    // real photos only stream in after Start Driving, so no upload or shader compile lands on the
+    // Start click — that burst used to freeze the game for seconds.
+    function initCityMaterialController() {
+      if (cityMaterials || !cityWorld || !window.MellowCityMaterials) return cityMaterials;
+      const materialsWorld = cityWorld;
+      const materials = window.MellowCityMaterials.create({ world: materialsWorld, renderer });
+      if (cityWorld !== materialsWorld) return null;
+      cityMaterials = materials;
+      cityMaterials.setWeather(currentWeatherKey, renderer.toneMappingExposure);
+      materials.prepare();
+      return materials;
+    }
+
+    function initCityMaterials() {
+      const materials = initCityMaterialController();
+      if (!materials) return;
+      materials.start();
     }
 
     function cityPlayer() {
@@ -4067,10 +4117,12 @@
       const speedKmh = Math.round(totalSpeed * 3.6);
       const gear = forwardSpeed < -0.5 ? 'R' : (currentVehicleKey === 'ev_supercar' ? 'D' : 'D' + state.currentGear);
 
-      if (speedKmh !== lastHudCache.speed) {
+      if (speedKmh !== lastHudCache.speed || currentVehicleKey !== lastHudCache.vehicle) {
         lastHudCache.speed = speedKmh;
+        lastHudCache.vehicle = currentVehicleKey;
         document.getElementById('hud-speed').textContent = speedKmh;
-        const speedFrac = Math.min(1, Math.max(0, speedKmh / 320));
+        const maxSpeedKmh = VEHICLES[currentVehicleKey].maxSpeed * 3.6;
+        const speedFrac = Math.min(1, Math.max(0, speedKmh / maxSpeedKmh));
         const speedArcEl = document.getElementById('hud-speed-arc');
         if (speedArcEl) speedArcEl.style.strokeDashoffset = (284.84 * (1 - speedFrac)).toFixed(2);
         const needleEl = document.getElementById('hud-speed-needle');
@@ -4085,6 +4137,35 @@
         lastHudCache.dist = distStr;
         document.getElementById('hud-dist').textContent = distStr;
       }
+
+      const rpmLoad = Math.round(THREE.MathUtils.clamp(state.engineRpmNorm, 0, 1) * 100);
+      if (rpmLoad !== lastHudCache.rpmLoad) {
+        lastHudCache.rpmLoad = rpmLoad;
+        const rpmBar = document.getElementById('hud-rpm-bar');
+        setTextIfChanged(document.getElementById('hud-rpm-val'), `${rpmLoad}%`);
+        if (rpmBar) rpmBar.style.width = `${rpmLoad}%`;
+      }
+
+      const condition = Math.round((1 - state.vehicleDamage) * 100);
+      if (condition !== lastHudCache.condition) {
+        lastHudCache.condition = condition;
+        setTextIfChanged(document.getElementById('hud-condition'), `${condition}%`);
+        const conditionBar = document.getElementById('hud-condition-bar');
+        if (conditionBar) conditionBar.style.width = `${condition}%`;
+        const conditionRow = document.querySelector('.hud-cond-row');
+        if (conditionRow) conditionRow.dataset.condition = condition <= 30 ? 'critical' : condition <= 60 ? 'worn' : 'healthy';
+      }
+
+      const routeSupportsTraffic = Boolean(BIOMES[currentBiomeKey].lahoreType);
+      const trafficEnabled = settings.trafficEnabled && routeSupportsTraffic;
+      const trafficIndicator = document.getElementById('hud-traffic-ind');
+      setTextIfChanged(document.getElementById('hud-traffic-val'), trafficEnabled ? 'ON' : 'OFF');
+      if (trafficIndicator) trafficIndicator.dataset.active = String(trafficEnabled);
+
+      const pedestrianCount = pedestrianSystem ? pedestrianSystem.getActiveCount() : 0;
+      const pedestrianIndicator = document.getElementById('hud-ped-ind');
+      setTextIfChanged(document.getElementById('hud-ped-val'), pedestrianCount ? String(pedestrianCount) : 'NONE');
+      if (pedestrianIndicator) pedestrianIndicator.dataset.active = String(pedestrianCount > 0);
 
       const nitroPct = Math.round(state.nitroCharge * 100);
       if (nitroPct !== lastHudCache.nitro) {
@@ -4410,6 +4491,30 @@
     let map3dDragging = false;
     let map3dLastX = 0;
     let map3dLastY = 0;
+    let map3dDistance = 54;
+    let map3dOffsetZ = 4;
+    const map3dTarget = new THREE.Vector3(0, 0, -18);
+    let map3dMode = '3d';          // real-street maps: '3d' city model or 'street' top-down map
+    let lahore3DMap = null;
+    const mapViewToggle = document.getElementById('map-view-toggle');
+
+    // Fast-travel buttons for every real place on the current map
+    function populateMapPlaces() {
+      const places = document.getElementById('map3d-places');
+      places.innerHTML = '';
+      if (!cityWorld) return;
+      cityWorld.network.pois.forEach(poi => {
+        const btn = document.createElement('button');
+        const d = Math.hypot(poi.x - state.x, poi.z - state.z);
+        btn.className = 'glass-btn rounded-full px-3 py-1.5 text-xs font-medium bg-white/10 text-sky-200 border border-sky-300/30 cursor-pointer';
+        btn.textContent = `Navigate to ${poi.name} (${d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'})`;
+        btn.addEventListener('click', () => {
+          if (cityNav) cityNav.setDestination(poi, null, cityPlayer());
+          toggle3DMap(false);
+        });
+        places.appendChild(btn);
+      });
+    }
 
     function rebuild3DMapScene() {
       if (!map3dRenderer) {
@@ -4429,39 +4534,62 @@
       map3dScene.add(amb, dir);
 
       const grid = new THREE.GridHelper(140, 28, 0x1e293b, 0x0f172a);
-      map3dScene.add(grid);
+      if (lahore3DMap) { lahore3DMap.dispose(); lahore3DMap = null; }
+      const realMap = Boolean(isCityMode() && realWorld && cityWorld && cityWorld.map);
+      const useStreetMap = realMap && map3dMode === 'street';
+      if (!realMap) map3dScene.add(grid);
 
-      const useStreetMap = Boolean(isCityMode() && realWorld);
       map3dCanvas.classList.toggle('hidden', useStreetMap);
       map2dCanvas.classList.toggle('hidden', !useStreetMap);
       map2dControls.classList.toggle('hidden', !useStreetMap);
       map2dGoogle.classList.toggle('hidden', !useStreetMap);
+      if (mapViewToggle) {
+        mapViewToggle.classList.toggle('hidden', !realMap);
+        mapViewToggle.textContent = useStreetMap ? '3D city' : 'Street map';
+      }
       document.getElementById('map3d-hint').textContent = useStreetMap
         ? 'Real street map · drag to move · scroll or +/− to zoom'
-        : '3D Elevation & Landmark View • Drag to rotate';
+        : realMap
+          ? 'Real 3D Lahore · drag to rotate · scroll to zoom'
+          : '3D Elevation & Landmark View • Drag to rotate';
       if (useStreetMap) {
         map2dView.cx = state.x;
         map2dView.cz = state.z;
         map2dGoogle.href = realWorld.googleMapsUrl(state.x, state.z);
       }
 
+      if (realMap) {
+        map3dTarget.set(0, 0, 0);
+        map3dDistance = 62;
+        map3dOffsetZ = 0;
+        map2dView.cx = state.x;
+        map2dView.cz = state.z;
+        map2dGoogle.href = realWorld.googleMapsUrl(state.x, state.z);
+        document.getElementById('map3d-title').querySelector('span:last-child').textContent =
+          `3D Lahore map: ${realWorld.mapName}`;
+        if (MellowCity.createLahoreMap) {
+          lahore3DMap = MellowCity.createLahoreMap(THREE, cityWorld, {
+            player: state,
+            route: cityNav ? cityNav.route : null,
+            destination: cityNav ? cityNav.destination : null
+          });
+          map3dScene.add(lahore3DMap.group);
+        } else if (cityNav) {
+          cityNav.buildOverview(map3dScene, state);
+        }
+        populateMapPlaces();
+        return;
+      }
+
+      map3dTarget.set(0, 0, -18);
+      map3dDistance = 54;
+      map3dOffsetZ = 4;
+
       if (isCityMode() && cityNav) {
         cityNav.buildOverview(map3dScene, state);
-        const places = document.getElementById('map3d-places');
-        places.innerHTML = '';
         document.getElementById('map3d-title').querySelector('span:last-child').textContent =
-          realWorld ? `Real street map: ${realWorld.mapName}` : 'City Navigator: Lahore Road Network';
-        cityWorld.network.pois.forEach(poi => {
-          const btn = document.createElement('button');
-          const d = Math.hypot(poi.x - state.x, poi.z - state.z);
-          btn.className = 'glass-btn rounded-full px-3 py-1.5 text-xs font-medium bg-white/10 text-sky-200 border border-sky-300/30 cursor-pointer';
-          btn.textContent = `Navigate to ${poi.name} (${d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m'})`;
-          btn.addEventListener('click', () => {
-            cityNav.setDestination(poi, null, cityPlayer());
-            toggle3DMap(false);
-          });
-          places.appendChild(btn);
-        });
+          'City Navigator: Lahore Road Network';
+        populateMapPlaces();
         return;
       }
 
@@ -4577,7 +4705,7 @@
     }
 
     function render3DMapFrame() {
-      if (is3DMapOpen && realWorld && isCityMode()) { renderStreetMapFrame(); return; }
+      if (is3DMapOpen && realWorld && isCityMode() && map3dMode === 'street') { renderStreetMapFrame(); return; }
       if (!is3DMapOpen || !map3dRenderer) return;
       const rect = map3dCanvas.getBoundingClientRect();
       if (rect.width > 0 && rect.height > 0) {
@@ -4585,14 +4713,36 @@
         map3dCamera.aspect = rect.width / rect.height;
         map3dCamera.updateProjectionMatrix();
       }
-      const dist = 54;
+      if (lahore3DMap) lahore3DMap.update();
+      const dist = map3dDistance;
       map3dCamera.position.set(
         Math.sin(map3dOrbitYaw) * Math.cos(map3dOrbitPitch) * dist,
         Math.sin(map3dOrbitPitch) * dist,
-        Math.cos(map3dOrbitYaw) * Math.cos(map3dOrbitPitch) * dist - 14
+        Math.cos(map3dOrbitYaw) * Math.cos(map3dOrbitPitch) * dist + map3dTarget.z + map3dOffsetZ
       );
-      map3dCamera.lookAt(0, 0, -18);
+      map3dCamera.lookAt(map3dTarget);
       map3dRenderer.render(map3dScene, map3dCamera);
+    }
+
+    // 3D map camera controls: drag rotates, wheel zooms (the hint promised this but the old
+    // view never wired pointerdown, so orbiting did nothing).
+    map3dCanvas.addEventListener('pointerdown', e => {
+      if (map3dCanvas.classList.contains('hidden')) return;
+      map3dDragging = true;
+      map3dLastX = e.clientX;
+      map3dLastY = e.clientY;
+      map3dCanvas.setPointerCapture?.(e.pointerId);
+    });
+    map3dCanvas.addEventListener('wheel', e => {
+      if (map3dCanvas.classList.contains('hidden')) return;
+      e.preventDefault();
+      map3dDistance = THREE.MathUtils.clamp(map3dDistance * (e.deltaY > 0 ? 1.14 : 1 / 1.14), 22, 170);
+    }, { passive: false });
+    if (mapViewToggle) {
+      mapViewToggle.addEventListener('click', () => {
+        map3dMode = map3dMode === '3d' ? 'street' : '3d';
+        rebuild3DMapScene();
+      });
     }
 
     function toggle3DMap(forceState) {
@@ -5032,6 +5182,7 @@
       currentBiomeKey = biomeKey;
       const b = BIOMES[biomeKey];
       if (pedestrianSystem) pedestrianSystem.setRoute(b.lahoreType || null);
+      else maybeInitPedestrians();
       roadMat.color.setHex(b.roadColor);
       shoulderMat.color.setHex(b.shoulderColor);
       lineMat.color.setHex(b.lineColor);
@@ -5173,21 +5324,147 @@
     }
 
     // Event Bindings
+    let userPaused = false;
+    const pauseModal = document.getElementById('pause-modal');
+    function setPaused(paused, showOverlay = true) {
+      userPaused = paused;
+      ['forward', 'backward', 'left', 'right', 'nitro', 'drift', 'brake'].forEach(key => { keys[key] = false; });
+      pauseModal.classList.toggle('hidden', !(paused && showOverlay));
+      pauseModal.setAttribute('aria-hidden', String(!(paused && showOverlay)));
+      document.body.classList.toggle('drive-paused', paused);
+
+      if (paused && showOverlay) {
+        const route = document.getElementById('active-route-label')?.textContent.trim();
+        const vehicle = Array.from(document.querySelectorAll('#vehicle-bar [data-vehicle]'))
+          .find(button => button.dataset.vehicle === currentVehicleKey);
+        document.getElementById('pause-route').textContent = route || 'Current route';
+        document.getElementById('pause-vehicle').textContent = vehicle?.textContent.trim() || currentVehicleKey;
+      }
+    }
+
+    function hasVisibleUiModal() {
+      return ['settings-modal', 'map3d-modal', 'worldmap-modal', 'city-nav-picker', 'mm-board', 'mm-result']
+        .some(id => {
+          const modal = document.getElementById(id);
+          return modal && !modal.classList.contains('hidden');
+        });
+    }
+
+    function handleEscape() {
+      const missionBoard = document.getElementById('mm-board');
+      if (missionBoard && !missionBoard.classList.contains('hidden') && cityMissions) {
+        cityMissions.closeBoard();
+        return;
+      }
+      const missionResult = document.getElementById('mm-result');
+      if (missionResult && !missionResult.classList.contains('hidden')) {
+        missionResult.classList.add('hidden');
+        return;
+      }
+      const cityPicker = document.getElementById('city-nav-picker');
+      if (cityPicker && !cityPicker.classList.contains('hidden')) {
+        cityPicker.classList.add('hidden');
+        return;
+      }
+      if (isWorldMapOpen) {
+        toggleWorldMap(false);
+        return;
+      }
+      if (is3DMapOpen) {
+        toggle3DMap(false);
+        return;
+      }
+      if (!settingsModal.classList.contains('hidden')) {
+        toggleSettingsModal(false);
+        return;
+      }
+      if (!pauseModal.classList.contains('hidden')) {
+        setPaused(false);
+        return;
+      }
+      if (!document.body.classList.contains('menu-active')) setPaused(true);
+    }
+
+    // Kick off the deferred AI-traffic GLBs once the city has rendered and the welcome screen
+    // is usable. Loading them earlier competes with the map/city download on the critical path.
+    function maybeLoadTrafficModels() {
+      if (!trafficModels || !pendingTrafficModelEntries) return;
+      const entries = pendingTrafficModelEntries;
+      pendingTrafficModelEntries = null;
+      trafficModels.setEntries(entries);
+    }
+
+    // Starts the optional upgrades once the welcome screen is gone. The city, traffic and car all
+    // begin from their cheap procedural versions, then these fill in a step at a time so the first
+    // frames of driving (and the Start click itself) stay responsive.
+    let deferredAssetsStarted = false;
+    function startDeferredAssets() {
+      if (deferredAssetsStarted) return;
+      deferredAssetsStarted = true;
+      initCityPhysics();                       // async import + wasm init, never blocks the click
+      setTimeout(initCityMaterials, 100);      // photographic surfaces/facades, chunked per frame
+      setTimeout(enableVehicleModels, 400);    // swap the box car for the real GLB
+      setTimeout(maybeInitPedestrians, 900);
+      setTimeout(maybeLoadTrafficModels, 1600);
+    }
+
+    // While the welcome screen is up, download (but don't decode or upload) what Start Driving
+    // needs: the physics chunk, the city textures and the player's car. Low priority, after the
+    // city has painted, so it never competes with first paint; Start then reads from the cache.
+    let driveAssetsPrefetched = false;
+    function prefetchDriveAssets() {
+      if (driveAssetsPrefetched || deferredAssetsStarted) return;
+      driveAssetsPrefetched = true;
+      const urls = window.MellowCityMaterials && window.MellowCityMaterials.prefetchUrls
+        ? window.MellowCityMaterials.prefetchUrls() : [];
+      const car = window.MellowVehicles && window.MellowVehicles.CATALOG[currentVehicleKey];
+      if (car) urls.push('./assets/models/vehicles/' + car.file);
+      urls.forEach(url => fetch(url, { priority: 'low' }).catch(() => {}));
+      import('./city-physics.js').catch(() => {});
+    }
+    const schedulePrefetch = () => setTimeout(() => {
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(prefetchDriveAssets, { timeout: 2000 });
+      else prefetchDriveAssets();
+    }, 2500);
+    if (document.readyState === 'complete') schedulePrefetch();
+    else window.addEventListener('load', schedulePrefetch, { once: true });
+
     function startDriving() {
       if (document.getElementById('btn-start').dataset.retry) { location.reload(); return; }
-      document.getElementById('welcome-modal').classList.add('hidden');
+      setPaused(false);
+      const welcome = document.getElementById('welcome-modal');
+      welcome.classList.add('hidden');
+      welcome.inert = true;
+      welcome.setAttribute('aria-hidden', 'true');
       document.body.classList.remove('menu-active');
       if (!audio.enabled) {
         audio.toggle();
         document.getElementById('icon-audio-off').classList.add('hidden');
         document.getElementById('icon-audio-on').classList.remove('hidden');
       }
+      startDeferredAssets();
     }
     document.getElementById('btn-start').addEventListener('click', startDriving);
     document.getElementById('btn-start-fictional').addEventListener('click', () => {
       delete document.getElementById('btn-start').dataset.retry; // fictional city needs no map download
       startDriving();
       applyBiome('lahore_city');
+    });
+    document.getElementById('btn-pause').addEventListener('click', () => {
+      if (!userPaused && !hasVisibleUiModal() && !document.body.classList.contains('menu-active')) setPaused(true);
+    });
+    document.getElementById('btn-pause-resume').addEventListener('click', () => setPaused(false));
+    document.getElementById('btn-pause-garage').addEventListener('click', () => toggleSettingsModal(true));
+    document.getElementById('btn-pause-world').addEventListener('click', () => toggleWorldMap(true));
+    document.getElementById('btn-pause-map').addEventListener('click', () => toggle3DMap(true));
+    document.getElementById('btn-pause-reset').addEventListener('click', resetCarToRoad);
+    document.getElementById('btn-pause-mainmenu').addEventListener('click', () => {
+      setPaused(true, false);
+      const welcome = document.getElementById('welcome-modal');
+      welcome.classList.remove('hidden');
+      welcome.inert = false;
+      welcome.setAttribute('aria-hidden', 'false');
+      document.body.classList.add('menu-active');
     });
 
     document.getElementById('btn-audio').addEventListener('click', () => {
@@ -5268,6 +5545,7 @@
     document.getElementById('opt-freedrive').addEventListener('change', e => {
       settings.freeDrive = e.target.checked;
       if (pedestrianSystem) pedestrianSystem.setRoute(BIOMES[currentBiomeKey].lahoreType || null);
+      else maybeInitPedestrians();
       clearAllChunks();
       updateChunks(state.z);
     });
@@ -5415,6 +5693,13 @@
 
     window.addEventListener('keydown', e => {
       const k = e.key.toLowerCase();
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        handleEscape();
+        return;
+      }
+      if (userPaused || document.body.classList.contains('menu-active') || hasVisibleUiModal()) return;
+      if (e.target instanceof HTMLElement && e.target.closest('input, select, textarea, [contenteditable="true"]')) return;
       if (k === 'w' || e.key === 'ArrowUp') keys.forward = true;
       if (k === 's' || e.key === 'ArrowDown') keys.backward = true;
       if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
@@ -5445,14 +5730,6 @@
           showEventToast('Jobs run on the City Network route', 'bg-sky-400');
         }
       }
-      if (e.key === 'Escape') {
-        if (cityMissions) cityMissions.closeBoard();
-        const cityPicker = document.getElementById('city-nav-picker');
-        if (cityPicker) cityPicker.classList.add('hidden');
-        if (isWorldMapOpen) toggleWorldMap(false);
-        if (is3DMapOpen) toggle3DMap(false);
-        if (!settingsModal.classList.contains('hidden')) toggleSettingsModal(false);
-      }
     });
 
     window.addEventListener('keyup', e => {
@@ -5477,7 +5754,7 @@
     // =========================================================================
     // 13. INITIALIZE WORLD & HIGH-SMOOTHNESS SUB-STEPPED ANIMATION LOOP
     // =========================================================================
-    const lastHudCache = { speed: -1, gear: '', dist: '', nitro: -1 };
+    const lastHudCache = { speed: -1, gear: '', dist: '', nitro: -1, vehicle: '', rpmLoad: -1, condition: -1 };
     // DOM writes only when the value changes: every mutation makes the Tailwind CDN
     // observer rescan the document, which showed up as frame hitches while driving.
     function setTextIfChanged(el, value) {
@@ -5495,26 +5772,39 @@
     }
     let radarFrameCounter = 0;
 
-    if (window.MellowPedestrianSystem && gltfLoader) {
-      pedestrianSystem = window.MellowPedestrianSystem.create({
-        THREE,
-        loader: gltfLoader,
-        scene,
-        getRoadCenterAtZ,
-        getRoadTangentAtZ,
-        getRoadWidth,
-        getShoulderWidth,
-        getTerrainHeightAt,
-        getPlayerPosition: () => ({ x: state.x, z: state.z }),
-        getTraffic: () => ambientVehicles,
-        getObstacles: () => worldObstacles,
-        isFreeDrive: () => settings.freeDrive,
-        onError: message => showEventToast(message, 'bg-rose-500')
-      });
-      pedestrianSystem.setDensity(settings.pedestrianDensity);
-    } else {
-      console.error('[Mellow Miles pedestrians] Three.js GLTFLoader or pedestrian module is unavailable.');
-      showEventToast('Pedestrian system unavailable; check required scripts.', 'bg-rose-500');
+    // Pedestrian GLBs are ~3.6 MB and only used on the classic Lahore street routes, so build
+    // the system lazily after the first streets render. The default Real Mall Road route does
+    // not use pedestrians at all, keeping them off the critical download path.
+    let bootReady = false, bootFrames = 0, bootWorldAt = 0;
+    const PEDESTRIAN_ROUTES = new Set(['androon', 'mall', 'canal', 'mmalam']);
+    let pedestriansInitialized = false;
+    function maybeInitPedestrians() {
+      if (pedestriansInitialized || !bootReady) return;
+      const lahoreType = BIOMES[currentBiomeKey].lahoreType || null;
+      if (!PEDESTRIAN_ROUTES.has(lahoreType) || settings.freeDrive) return;
+      pedestriansInitialized = true;
+      if (window.MellowPedestrianSystem && gltfLoader) {
+        pedestrianSystem = window.MellowPedestrianSystem.create({
+          THREE,
+          loader: gltfLoader,
+          scene,
+          getRoadCenterAtZ,
+          getRoadTangentAtZ,
+          getRoadWidth,
+          getShoulderWidth,
+          getTerrainHeightAt,
+          getPlayerPosition: () => ({ x: state.x, z: state.z }),
+          getTraffic: () => ambientVehicles,
+          getObstacles: () => worldObstacles,
+          isFreeDrive: () => settings.freeDrive,
+          onError: message => showEventToast(message, 'bg-rose-500')
+        });
+        pedestrianSystem.setDensity(settings.pedestrianDensity);
+        pedestrianSystem.setRoute(lahoreType);
+      } else {
+        console.error('[Mellow Miles pedestrians] Three.js GLTFLoader or pedestrian module is unavailable.');
+        showEventToast('Pedestrian system unavailable; check required scripts.', 'bg-rose-500');
+      }
     }
 
     loadPlayerProgress();
@@ -5543,8 +5833,9 @@
 
     // First-load indicator: the Start button stays disabled until the chosen streets are built
     // (the real-map routes fetch their map JSON first), then the loading pill disappears.
-    let bootReady = false, bootFrames = 0, bootWorldAt = 0;
     function checkBootReady(frameMs) {
+      // Compile the upgraded material variants while the welcome screen is still up.
+      initCityMaterialController();
       if (bootReady) return;
       const key = wantedCityMap();
       const failed = !!(key && cityMapFailed[key]);
@@ -5568,6 +5859,8 @@
       } else {
         document.getElementById('boot-loader')?.classList.add('hidden');
       }
+      // Nothing heavy is started here: the photographic upgrade and real models now begin only
+      // after Start Driving, so this click can never queue behind a shader/texture stall.
     }
 
     let lastTime = performance.now();
@@ -5580,16 +5873,18 @@
       // Sub-step physics at up to 120Hz for ultra-smooth steering, suspension & collisions
       const subSteps = rawDt > 0.016 ? 2 : 1;
       const subDt = rawDt / subSteps;
-      for (let s = 0; s < subSteps; s++) {
-        updatePhysics(subDt);
-      }
+      if (!userPaused) {
+        for (let s = 0; s < subSteps; s++) {
+          updatePhysics(subDt);
+        }
 
-      updateChunks(state.z);
-      if (pedestrianSystem) pedestrianSystem.update(rawDt);
-      updateAmbientTraffic(rawDt);
-      updateMissionState(rawDt);
-      updateRainParticles(rawDt);
-      updateCamera(rawDt);
+        updateChunks(state.z);
+        if (pedestrianSystem) pedestrianSystem.update(rawDt);
+        updateAmbientTraffic(rawDt);
+        updateMissionState(rawDt);
+        updateRainParticles(rawDt);
+        updateCamera(rawDt);
+      }
 
       // Render side radar at 30Hz to keep main 3D canvas locked at silky 60+ FPS
       radarFrameCounter = (radarFrameCounter + 1) % 2;

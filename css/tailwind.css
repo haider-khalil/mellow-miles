@@ -1,0 +1,7 @@
+/*
+ * Tailwind utilities, compiled at build time by Vite/PostCSS instead of the runtime
+ * Play CDN. Keep this link first so Preflight is applied before ui-theme.css and aaa-ui.css.
+ */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;

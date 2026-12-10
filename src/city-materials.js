@@ -44,11 +44,66 @@ function create({ world, renderer }) {
     return t;
   });
 
+  // The photographic upgrade used to draw and upload every texture in one synchronous burst,
+  // which froze the tab for seconds (worst right as the player pressed Start Driving). Yield to
+  // the browser between textures and upload each one at a time so any stall stays per-frame.
+  const nextFrame = () => new Promise(resolve => {
+    if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => resolve());
+    else setTimeout(resolve, 16);
+  });
+  const upload = t => {
+    try { renderer.initTexture(t); } catch (e) { /* older three: uploads on first render */ }
+    return t;
+  };
+
+  // 1×1 stand-ins for the maps the upgrade adds. Swapping a material from "no normal map" to
+  // "has normal map" makes three compile a new shader program, and those compiles were the big
+  // post-Start stall. Giving every target material these dummies while the boot screen is up
+  // compiles each variant once, off the critical path; the real textures then swap in later
+  // without changing a single define.
+  const flat = (r, g, b, srgb) => {
+    const t = new THREE.DataTexture(new Uint8Array([r, g, b, 255]), 1, 1);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+    t.needsUpdate = true;
+    return t;
+  };
+  const FLAT_NORMAL = flat(128, 128, 255, false);   // straight up
+  const FLAT_ORM = flat(255, 255, 0, false);        // roughness 1, metalness 0 (G/B channels)
+  const FLAT_EMISSIVE = flat(0, 0, 0, true);        // no lit windows
+
+  const surfaceMats = () => [cityRoad, M.mat.sidewalk, M.mat.concrete, M.mat.grass, M.mat.ground].filter(Boolean);
+
+  function prepare() {
+    surfaceMats().forEach(m => {
+      if (!m.normalMap) m.normalMap = FLAT_NORMAL;
+      if (!m.roughnessMap) m.roughnessMap = FLAT_ORM;
+      m.needsUpdate = true;
+    });
+    (M.facadeMats || []).forEach(m => {
+      if (!m.normalMap) m.normalMap = FLAT_NORMAL;
+      if (!m.roughnessMap) {
+        m.roughnessMap = FLAT_ORM;
+        m.metalnessMap = FLAT_ORM;
+      }
+      if (!m.emissiveMap) {
+        m.emissiveMap = FLAT_EMISSIVE;
+        m.emissive = new THREE.Color(0xffffff);
+        m.emissiveIntensity = 0;
+      }
+      m.needsUpdate = true;
+    });
+  }
+
   async function upgradeSurface(material, def) {
     const rep = def.uvMetres / def.metres;
     const [map, normalMap, roughnessMap] = await Promise.all([
       tex(def.tex + '_diff', true, rep), tex(def.tex + '_nor', false, rep), tex(def.tex + '_rough', false, rep)
     ]);
+    // Upload one map per frame, then attach so the next scene render never stalls on them.
+    upload(map); await nextFrame();
+    upload(normalMap); await nextFrame();
+    upload(roughnessMap); await nextFrame();
     material.map = map;
     material.normalMap = normalMap;
     material.normalScale = new THREE.Vector2(1, 1);
@@ -66,7 +121,7 @@ function create({ world, renderer }) {
       const [diff, nor] = await Promise.all([loadImage(DIR + n + '_diff.webp'), loadImage(DIR + n + '_nor.webp')]);
       imgs[n] = { diff, nor };
     }));
-    const SIZE = 1024;
+    const SIZE = 512;   // matches the procedural facades; 1024² × 4 maps × 10 styles was the stall
     const canvasTex = (draw, srgb) => {
       const c = document.createElement('canvas');
       c.width = c.height = SIZE;
@@ -77,42 +132,53 @@ function create({ world, renderer }) {
       t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
       return t;
     };
-    defs.forEach((def, i) => {
+    // One facade style per frame instead of all ten in a single long task.
+    for (let i = 0; i < defs.length; i++) {
+      const def = defs[i];
       const m = M.facadeMats[i];
-      if (!m) return;
+      if (!m) continue;
       const img = imgs[def.texture];
       const seed = 101 + i;
       const draw = (layer, extra = {}) => ctx => window.MellowCity.drawFacade(ctx, SIZE, SIZE, def, Object.assign({ seed, layer }, extra));
       if (m.map) m.map.dispose();
-      m.map = canvasTex(draw('albedo', { wallImg: img.diff }), true);
-      const orm = canvasTex(draw('orm'), false);
+      m.map = upload(canvasTex(draw('albedo', { wallImg: img.diff }), true));
+      await nextFrame();
+      const orm = upload(canvasTex(draw('orm'), false));
       m.roughnessMap = orm;
       m.metalnessMap = orm;
       m.roughness = 1;
       m.metalness = 1;
-      m.normalMap = canvasTex(draw('normal', { wallNormal: img.nor }), false);
-      m.emissiveMap = canvasTex(draw('emissive'), true);
+      await nextFrame();
+      m.normalMap = upload(canvasTex(draw('normal', { wallNormal: img.nor }), false));
+      await nextFrame();
+      m.emissiveMap = upload(canvasTex(draw('emissive'), true));
       m.emissive = new THREE.Color(0xffffff);
       m.emissiveIntensity = 0;
       m.needsUpdate = true;
-    });
+      await nextFrame();
+    }
   }
 
-  const jobs = [
-    upgradeSurface(cityRoad, SURFACES.road),
-    upgradeSurface(M.mat.sidewalk, SURFACES.sidewalk),
-    upgradeSurface(M.mat.concrete, SURFACES.concrete),
-    upgradeSurface(M.mat.grass, SURFACES.grass),
-    upgradeSurface(M.mat.ground, Object.assign({}, SURFACES.ground)).then(() => {
-      // the ground mesh uses world-position UVs scaled by its own texture repeat (1/18 per metre)
-      ['map', 'normalMap', 'roughnessMap'].forEach(k => M.mat.ground[k].repeat.set(1 / SURFACES.ground.metres, 1 / SURFACES.ground.metres));
-    }),
-    upgradeFacades()
-  ];
-  const done = Promise.all(jobs).then(() => {
-    ready = true;
-    if (pendingWeather) setWeather(...pendingWeather);
-  }).catch(err => console.warn('[Mellow Miles city] texture upgrade failed, keeping procedural textures:', err));
+  let done = null;
+  function start() {
+    if (done) return done;
+    const jobs = [
+      upgradeSurface(cityRoad, SURFACES.road),
+      upgradeSurface(M.mat.sidewalk, SURFACES.sidewalk),
+      upgradeSurface(M.mat.concrete, SURFACES.concrete),
+      upgradeSurface(M.mat.grass, SURFACES.grass),
+      upgradeSurface(M.mat.ground, Object.assign({}, SURFACES.ground)).then(() => {
+        // the ground mesh uses world-position UVs scaled by its own texture repeat (1/18 per metre)
+        ['map', 'normalMap', 'roughnessMap'].forEach(k => M.mat.ground[k].repeat.set(1 / SURFACES.ground.metres, 1 / SURFACES.ground.metres));
+      }),
+      upgradeFacades()
+    ];
+    done = Promise.all(jobs).then(() => {
+      ready = true;
+      if (pendingWeather) setWeather(...pendingWeather);
+    }).catch(err => console.warn('[Mellow Miles city] texture upgrade failed, keeping procedural textures:', err));
+    return done;
+  }
 
   // key: weather preset; exposure: renderer.toneMappingExposure (lit windows are given in screen brightness)
   function setWeather(key, exposure = 1) {
@@ -130,9 +196,17 @@ function create({ world, renderer }) {
     }
   }
 
-  return { setWeather, done };
+  return { setWeather, prepare, start };
 }
 
-const MellowCityMaterials = { create };
+// Every texture URL start() will request, so the game can warm the HTTP cache from the menu
+function prefetchUrls() {
+  const names = Object.values(SURFACES).flatMap(d => [d.tex + '_diff', d.tex + '_nor', d.tex + '_rough']);
+  const facades = (window.MellowCity && window.MellowCity.FACADE_DEFS) || [];
+  new Set(facades.map(d => d.texture)).forEach(n => names.push(n + '_diff', n + '_nor'));
+  return names.map(n => DIR + n + '.webp');
+}
+
+const MellowCityMaterials = { create, prefetchUrls };
 window.MellowCityMaterials = MellowCityMaterials;
 export { MellowCityMaterials };

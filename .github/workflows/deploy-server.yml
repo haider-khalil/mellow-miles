@@ -1,0 +1,106 @@
+name: Deploy to server
+
+# Builds the game and ships dist/ to the production server over SSH.
+# Each deploy lands in releases/<commit>, then the `current` symlink is switched in one step,
+# so visitors never see a half-uploaded site and a bad deploy can be rolled back instantly
+# (see deploy/README.md).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-server
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: production
+    env:
+      SSH_HOST: ${{ secrets.DEPLOY_HOST }}
+      SSH_USER: ${{ secrets.DEPLOY_USER }}
+      SSH_PORT: ${{ secrets.DEPLOY_PORT || '22' }}
+      DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+      SITE_URL: ${{ vars.SITE_URL }}
+      KEEP_RELEASES: 5
+    steps:
+      # Until the server secrets are set (deploy/README.md), skip the deploy instead of failing
+      - name: Check deploy settings
+        id: settings
+        run: |
+          if [ -z "$SSH_HOST" ] || [ -z "$SSH_USER" ] || [ -z "$DEPLOY_PATH" ]; then
+            echo "::notice::Deploy skipped: DEPLOY_HOST, DEPLOY_USER and DEPLOY_PATH secrets are not set yet."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build site
+        run: npm run build
+
+      - name: Configure SSH
+        if: steps.settings.outputs.ready == 'true'
+        env:
+          SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -d -m 700 ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$KNOWN_HOSTS" > ~/.ssh/known_hosts
+          cat > ~/.ssh/config <<EOF
+          Host deploy-target
+            HostName $SSH_HOST
+            User $SSH_USER
+            Port $SSH_PORT
+            IdentityFile ~/.ssh/deploy_key
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          EOF
+
+      - name: Upload release
+        if: steps.settings.outputs.ready == 'true'
+        run: |
+          RELEASE="$DEPLOY_PATH/releases/$GITHUB_SHA"
+          ssh deploy-target "mkdir -p '$RELEASE'"
+          # --link-dest hard-links files unchanged since the live release, so only changed
+          # files cross the network (the ~40 MB of models/textures are usually skipped)
+          rsync -rlz --checksum --delete \
+            --link-dest="$DEPLOY_PATH/current/" \
+            dist/ "deploy-target:$RELEASE/"
+
+      - name: Activate release
+        if: steps.settings.outputs.ready == 'true'
+        run: |
+          ssh deploy-target "set -e
+            cd '$DEPLOY_PATH'
+            ln -sfn 'releases/$GITHUB_SHA' current.tmp
+            mv -Tf current.tmp current
+            cd releases
+            ls -1t | tail -n +$((KEEP_RELEASES + 1)) | xargs -r rm -rf --"
+
+      - name: Smoke test
+        if: steps.settings.outputs.ready == 'true' && env.SITE_URL != ''
+        run: |
+          for i in 1 2 3 4 5; do
+            if curl -fsS -o /dev/null "$SITE_URL/"; then echo "Site is up: $SITE_URL"; exit 0; fi
+            sleep 5
+          done
+          echo "Site did not respond at $SITE_URL" >&2
+          exit 1

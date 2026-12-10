@@ -5,6 +5,7 @@
 import * as THREE_NS from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 
 // Every canvas texture in the game is colour data (facades, signs, sky, asphalt), so they are
 // tagged sRGB for correct colour management.
@@ -15,6 +16,6 @@ class CanvasTexture extends THREE_NS.CanvasTexture {
   }
 }
 
-const THREE = Object.assign({}, THREE_NS, { GLTFLoader, SkeletonUtils, CanvasTexture });
+const THREE = Object.assign({}, THREE_NS, { GLTFLoader, MeshoptDecoder, SkeletonUtils, CanvasTexture });
 window.THREE = THREE;
 export default THREE;

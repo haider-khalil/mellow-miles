@@ -28,6 +28,11 @@ export default defineConfig({
   base: './',
   publicDir: false,
   server: { port: 5173, open: '/' },
+  // Rapier is imported lazily when driving starts. Pre-bundle it at server boot so the dynamic
+  // import never triggers an on-demand dependency re-optimization (which reloads the page).
+  optimizeDeps: {
+    include: ['three', '@dimforge/rapier3d-compat']
+  },
   build: {
     target: 'es2020',
     chunkSizeWarningLimit: 2000,

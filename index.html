@@ -2,21 +2,27 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Mellow Miles — 3D Lahore & Scenic Driving</title>
   <meta name="description" content="Drive the real streets of Lahore's Mall Road in your browser: traffic, signals, GPS, delivery jobs and supercars. Free early preview." />
   <link rel="canonical" href="https://haider-khalil.github.io/mellow-miles/" />
   <meta property="og:title" content="Mellow Miles — drive real Lahore streets" />
   <meta property="og:description" content="Mall Road, Anarkali, Charing Cross and Regal Chowk in 3D, with traffic, GPS and delivery jobs. Free in the browser." />
   <meta property="og:type" content="website" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="theme-color" content="#111418" />
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M36 8 14 38h16l-4 18 24-32H34z' fill='%2334d399'/%3E%3C/svg%3E" />
-  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Tailwind utilities are compiled at build time (Vite + PostCSS) instead of the
+       render-blocking Play CDN, which used to download ~400 KB of JS and rescan the DOM. -->
+  <link rel="stylesheet" href="./css/tailwind.css">
   <!-- City road network (Phase 4) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <!-- Non-blocking webfonts: the canvas game paints with system fallbacks first, then the
+       typography upgrades once the font CSS arrives (used to be render-blocking). -->
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+  <noscript><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet"></noscript>
   <link rel="stylesheet" href="./css/ui-theme.css">
+  <link rel="stylesheet" href="./css/aaa-ui.css">
   <style>
     * {
       box-sizing: border-box;
@@ -251,10 +257,16 @@
       </button>
 
       <a id="btn-feedback" href="https://github.com/haider-khalil/mellow-miles/issues/new" target="_blank" rel="noopener" title="Tell us what to improve" class="topbar-hex-btn cursor-pointer" aria-label="Feedback">
-        <svg class="w-4 h-4 text-pink-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <svg class="w-4 h-4 text-amber-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" d="M8 10h8M8 14h5m-9 6 3.5-3H19a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h.5z"/>
         </svg>
       </a>
+
+      <button id="btn-pause" title="Pause Menu (Esc)" class="topbar-hex-btn cursor-pointer" aria-label="Pause Menu">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M10 6v12M14 6v12"/>
+        </svg>
+      </button>
     </div>
   </header>
   <script>
@@ -293,15 +305,15 @@
   </script>
 
   <!-- Settings, Garage, Radio & Time Trial Modal (Toggle with O) -->
-  <div id="settings-modal" class="fixed inset-0 z-30 hidden flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md" role="dialog" aria-modal="true" aria-labelledby="settings-title">
-    <div class="glass-pill rounded-3xl max-w-2xl w-full p-5 sm:p-6 text-white shadow-2xl border border-white/15 flex flex-col gap-4 max-h-[88vh] overflow-y-auto">
+  <div id="settings-modal" class="mm-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+    <div class="mm-modal mm-panel flex flex-col gap-4">
       <div class="flex items-center justify-between border-b border-white/10 pb-3">
         <div>
           <h3 class="text-base sm:text-lg font-semibold tracking-tight flex items-center gap-2">
             <span class="w-2.5 h-2.5 rounded-full bg-emerald-400"></span>
             <span id="settings-title">Garage &amp; Drive Setup</span>
           </h3>
-          <p class="text-[11px] text-white/60">Customize driving rules, traffic, supercar flames, paint, radio &amp; time trials</p>
+          <p class="text-[11px] text-white/60">Customize your vehicle, driving physics, weather, radio &amp; 3D models</p>
         </div>
         <button id="close-settings" class="rounded-full p-2 text-white/70 hover:text-white hover:bg-white/10 cursor-pointer">
           <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -310,20 +322,107 @@
         </button>
       </div>
 
-      <!-- Weather & time of day (moved out of the top bar to keep the HUD clear) -->
-      <div class="flex flex-col gap-2 p-3 rounded-2xl bg-white/5 border border-white/10">
-        <span class="settings-section-title">Environment <span>Weather &amp; time of day</span></span>
-        <div id="weather-pills" class="flex flex-wrap items-center gap-1.5">
-          <button data-weather="clear" class="weather-btn glass-btn active rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium cursor-pointer">Clear</button>
-          <button data-weather="golden" class="weather-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-white/80 cursor-pointer">Golden</button>
-          <button data-weather="rain" class="weather-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-sky-200 cursor-pointer">Monsoon</button>
-          <button data-weather="mist" class="weather-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-white/80 cursor-pointer">Misty</button>
-          <button data-weather="night" class="weather-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-white/80 cursor-pointer">Night</button>
+      <!-- Settings UX Tabs -->
+      <nav class="mm-tabs" role="tablist" aria-label="Settings sections">
+        <button type="button" role="tab" aria-selected="true" data-tab="garage" class="mm-tab-btn active">Garage &amp; Paint</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="drive" class="mm-tab-btn">Drive &amp; City</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="world" class="mm-tab-btn">Weather &amp; Audio</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="models" class="mm-tab-btn">3D Models</button>
+      </nav>
+
+      <!-- TAB 1: Garage & Paint -->
+      <div class="mm-tab-panel flex flex-col gap-3" data-tab-panel="garage">
+        <div class="settings-section-title">Garage <span>Choose a vehicle and tune its appearance</span></div>
+        <div id="garage-vehicle-picker" class="garage-vehicle-picker" aria-label="Choose vehicle">
+          <button data-vehicle="coupe" class="vehicle-btn active" type="button" aria-pressed="true">Sport Coupe</button>
+          <button data-vehicle="hypercar" class="vehicle-btn" type="button" aria-pressed="false">V12 Hypercar</button>
+          <button data-vehicle="bugatti_chiron" class="vehicle-btn" type="button" aria-pressed="false">Bugatti Chiron</button>
+          <button data-vehicle="ev_supercar" class="vehicle-btn" type="button" aria-pressed="false">EV Supercar</button>
+          <button data-vehicle="rickshaw" class="vehicle-btn" type="button" aria-pressed="false">Rickshaw</button>
+          <button data-vehicle="motorcycle" class="vehicle-btn" type="button" aria-pressed="false">Motorcycle</button>
+          <button data-vehicle="truck" class="vehicle-btn" type="button" aria-pressed="false">Jingle Truck</button>
+          <button data-vehicle="suv" class="vehicle-btn" type="button" aria-pressed="false">Off-Road SUV</button>
+        </div>
+
+        <div class="p-3 rounded-2xl bg-white/5 border border-white/10">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <span class="text-xs font-semibold text-white">Current Vehicle</span>
+            <span id="garage-vehicle-name" class="text-[10px] text-emerald-200">Sport Coupe</span>
+          </div>
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[10px]">
+            <span class="text-white/55">Top speed <b id="garage-speed" class="block text-white">—</b></span>
+            <span class="text-white/55">Acceleration <b id="garage-accel" class="block text-white">—</b></span>
+            <span class="text-white/55">Handling <b id="garage-handling" class="block text-white">—</b></span>
+            <span class="text-white/55">Braking <b id="garage-braking" class="block text-white">—</b></span>
+            <span class="text-white/55">Mass factor <b id="garage-weight" class="block text-white">—</b></span>
+          </div>
+          <div class="mt-1 text-[9px] text-white/40">Ratings and mass factor are game tuning values, not manufacturer specifications.</div>
+        </div>
+
+        <button id="btn-repair-vehicle" class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 text-left hover:bg-emerald-500/20 transition">
+          <span class="block text-xs font-semibold text-emerald-200">Repair Vehicle</span>
+          <span id="vehicle-damage-label" class="block text-[10px] text-white/55">Damage: 0% · restore vehicle performance</span>
+        </button>
+
+        <!-- Custom Paint & Underglow Garage -->
+        <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-white">Custom Paint &amp; Neon Underglow</span>
+            <span class="text-[10px] text-white/50">Applies to Sport Coupe &amp; Supercars</span>
+          </div>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] text-white/60 mr-1">Body:</span>
+              <button data-paint="default" class="paint-btn w-6 h-6 rounded-full border-2 border-white bg-gradient-to-tr from-slate-200 to-rose-500 cursor-pointer" title="Stock Factory"></button>
+              <button data-paint="#dc2626" class="paint-btn w-6 h-6 rounded-full border border-white/40 bg-red-600 cursor-pointer" title="Rosso Corsa"></button>
+              <button data-paint="#0284c7" class="paint-btn w-6 h-6 rounded-full border border-white/40 bg-sky-600 cursor-pointer" title="Lahore Canal Blue"></button>
+              <button data-paint="#059669" class="paint-btn w-6 h-6 rounded-full border border-white/40 bg-emerald-600 cursor-pointer" title="Emerald Green"></button>
+              <button data-paint="#f59e0b" class="paint-btn w-6 h-6 rounded-full border border-white/40 bg-amber-500 cursor-pointer" title="Solar Gold"></button>
+              <button data-paint="#111827" class="paint-btn w-6 h-6 rounded-full border border-white/40 bg-gray-900 cursor-pointer" title="Obsidian Black"></button>
+              <button data-paint="#f8fafc" class="paint-btn w-6 h-6 rounded-full border border-white/40 bg-slate-50 cursor-pointer" title="Pearl White"></button>
+            </div>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] text-white/60 mr-1">Underglow:</span>
+              <button data-glow="none" class="glow-btn px-2 py-0.5 rounded-full text-[10px] bg-white/15 text-white cursor-pointer">Off</button>
+              <button data-glow="#22d3ee" class="glow-btn w-5 h-5 rounded-full bg-cyan-400 cursor-pointer" title="Cyan Neon"></button>
+              <button data-glow="#f43f5e" class="glow-btn w-5 h-5 rounded-full bg-rose-500 cursor-pointer" title="Crimson Neon"></button>
+              <button data-glow="#34d399" class="glow-btn w-5 h-5 rounded-full bg-emerald-400 cursor-pointer" title="Emerald Neon"></button>
+              <button data-glow="#facc15" class="glow-btn w-5 h-5 rounded-full bg-yellow-400 cursor-pointer" title="Gold Neon"></button>
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10">
+            <div>
+              <div class="text-xs font-semibold text-white">Headlights</div>
+              <div class="text-[10px] text-white/55">Auto, low beam, high beam or off</div>
+            </div>
+            <select id="opt-headlight-mode" class="rounded-lg bg-slate-800 border border-white/15 px-2.5 py-1.5 text-xs text-white">
+              <option value="auto" selected>Auto</option>
+              <option value="low">Low beam</option>
+              <option value="high">High beam</option>
+              <option value="off">Off</option>
+            </select>
+          </label>
+
+          <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10">
+            <div>
+              <div class="text-xs font-semibold text-white">Indicators</div>
+              <div class="text-[10px] text-white/55">Left, right or hazard lights</div>
+            </div>
+            <select id="opt-indicator-mode" class="rounded-lg bg-slate-800 border border-white/15 px-2.5 py-1.5 text-xs text-white">
+              <option value="off" selected>Off</option>
+              <option value="left">Left</option>
+              <option value="right">Right</option>
+              <option value="hazards">Hazards</option>
+            </select>
+          </label>
         </div>
       </div>
 
-      <!-- World & Driving Mode Toggles -->
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+      <!-- TAB 2: Drive & City -->
+      <div class="mm-tab-panel hidden grid grid-cols-1 sm:grid-cols-2 gap-2.5" data-tab-panel="drive">
         <div class="settings-section-title sm:col-span-2">Road &amp; traffic <span>Choose how the city moves</span></div>
         <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
           <div>
@@ -362,80 +461,21 @@
           </select>
         </label>
 
-        <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10">
-          <div>
-            <div class="text-xs font-semibold text-white">Headlights</div>
-            <div class="text-[10px] text-white/55">Auto, low beam, high beam or off</div>
-          </div>
-          <select id="opt-headlight-mode" class="rounded-lg bg-slate-800 border border-white/15 px-2.5 py-1.5 text-xs text-white">
-            <option value="auto" selected>Auto</option>
-            <option value="low">Low beam</option>
-            <option value="high">High beam</option>
-            <option value="off">Off</option>
-          </select>
-        </label>
-
-        <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10">
-          <div>
-            <div class="text-xs font-semibold text-white">Indicators</div>
-            <div class="text-[10px] text-white/55">Left, right or hazard lights</div>
-          </div>
-          <select id="opt-indicator-mode" class="rounded-lg bg-slate-800 border border-white/15 px-2.5 py-1.5 text-xs text-white">
-            <option value="off" selected>Off</option>
-            <option value="left">Left</option>
-            <option value="right">Right</option>
-            <option value="hazards">Hazards</option>
-          </select>
-        </label>
-
-        <div class="settings-section-title sm:col-span-2">Garage <span>Choose a vehicle and tune its appearance</span></div>
-        <div id="garage-vehicle-picker" class="garage-vehicle-picker sm:col-span-2" aria-label="Choose vehicle">
-          <button data-vehicle="coupe" class="vehicle-btn active" type="button" aria-pressed="true">Sport Coupe</button>
-          <button data-vehicle="hypercar" class="vehicle-btn" type="button" aria-pressed="false">V12 Hypercar</button>
-          <button data-vehicle="bugatti_chiron" class="vehicle-btn" type="button" aria-pressed="false">Bugatti Chiron</button>
-          <button data-vehicle="ev_supercar" class="vehicle-btn" type="button" aria-pressed="false">EV Supercar</button>
-          <button data-vehicle="rickshaw" class="vehicle-btn" type="button" aria-pressed="false">Rickshaw</button>
-          <button data-vehicle="motorcycle" class="vehicle-btn" type="button" aria-pressed="false">Motorcycle</button>
-          <button data-vehicle="truck" class="vehicle-btn" type="button" aria-pressed="false">Jingle Truck</button>
-          <button data-vehicle="suv" class="vehicle-btn" type="button" aria-pressed="false">Off-Road SUV</button>
-        </div>
-
-        <button id="btn-repair-vehicle" class="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-400/25 text-left hover:bg-emerald-500/20 transition sm:col-span-2">
-          <span class="block text-xs font-semibold text-emerald-200">Repair Vehicle</span>
-          <span id="vehicle-damage-label" class="block text-[10px] text-white/55">Damage: 0% · restore vehicle performance</span>
-        </button>
-
-        <div class="p-3 rounded-2xl bg-white/5 border border-white/10 sm:col-span-2">
-          <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-xs font-semibold text-white">Current Vehicle</span>
-            <span id="garage-vehicle-name" class="text-[10px] text-emerald-200">Sport Coupe</span>
-          </div>
-          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 text-[10px]">
-            <span class="text-white/55">Top speed <b id="garage-speed" class="block text-white">—</b></span>
-            <span class="text-white/55">Acceleration <b id="garage-accel" class="block text-white">—</b></span>
-            <span class="text-white/55">Handling <b id="garage-handling" class="block text-white">—</b></span>
-            <span class="text-white/55">Braking <b id="garage-braking" class="block text-white">—</b></span>
-            <span class="text-white/55">Mass factor <b id="garage-weight" class="block text-white">—</b></span>
-          </div>
-          <div class="mt-1 text-[9px] text-white/40">Ratings and mass factor are game tuning values, not manufacturer specifications.</div>
-        </div>
-
-        <div class="settings-section-title sm:col-span-2">Audio &amp; effects <span>Sound and visual feedback</span></div>
-        <label class="flex flex-col gap-2 p-3 rounded-2xl bg-white/5 border border-white/10 sm:col-span-2">
-          <span class="flex items-center justify-between">
-            <span class="text-xs font-semibold text-white">Master Audio Volume</span>
-            <span id="audio-volume-label" class="text-[10px] font-mono-num text-emerald-300">55%</span>
-          </span>
-          <input id="opt-audio-volume" type="range" min="0" max="100" step="5" value="55" class="w-full accent-emerald-400 cursor-pointer">
-        </label>
-
         <div class="settings-section-title sm:col-span-2">Driving assists &amp; performance <span>Gameplay and rendering options</span></div>
         <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
           <div>
-            <div class="text-xs font-semibold text-white">Supercar Exhaust Flames</div>
-            <div class="text-[10px] text-white/55">High-speed afterburners &amp; backfires</div>
+            <div class="text-xs font-semibold text-white">Realistic Driving</div>
+            <div class="text-[10px] text-white/55">Real acceleration &amp; ~1 g brakes</div>
           </div>
-          <input id="opt-flames" type="checkbox" checked class="w-4 h-4 accent-rose-400 cursor-pointer">
+          <input id="opt-realistic" type="checkbox" checked class="w-4 h-4 accent-emerald-400 cursor-pointer">
+        </label>
+
+        <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
+          <div>
+            <div class="text-xs font-semibold text-rose-300">Speed Cameras &amp; Police</div>
+            <div class="text-[10px] text-white/55">Triggers cruisers above 140 km/h</div>
+          </div>
+          <input id="opt-police" type="checkbox" checked class="w-4 h-4 accent-rose-500 cursor-pointer">
         </label>
 
         <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
@@ -444,6 +484,14 @@
             <div class="text-[10px] text-white/55">Physical bumps with walls &amp; trees</div>
           </div>
           <input id="opt-collisions" type="checkbox" checked class="w-4 h-4 accent-amber-400 cursor-pointer">
+        </label>
+
+        <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
+          <div>
+            <div class="text-xs font-semibold text-white">Supercar Exhaust Flames</div>
+            <div class="text-[10px] text-white/55">High-speed afterburners &amp; backfires</div>
+          </div>
+          <input id="opt-flames" type="checkbox" checked class="w-4 h-4 accent-rose-400 cursor-pointer">
         </label>
 
         <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
@@ -457,29 +505,13 @@
         <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
           <div>
             <div class="text-xs font-semibold text-sky-300">Graphics Quality</div>
-            <div class="text-[10px] text-white/55">High adds ambient occlusion; Low turns off post-processing</div>
+            <div class="text-[10px] text-white/55">High adds ambient occlusion</div>
           </div>
           <select id="opt-graphics" class="rounded-lg bg-slate-900/90 border border-white/15 px-2 py-1 text-xs text-white cursor-pointer">
             <option value="low">Low</option>
             <option value="medium" selected>Medium</option>
             <option value="high">High</option>
           </select>
-        </label>
-
-        <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
-          <div>
-            <div class="text-xs font-semibold text-emerald-300">Realistic Driving</div>
-            <div class="text-[10px] text-white/55">Real acceleration &amp; ~1 g brakes. S = brake, Space = emergency stop</div>
-          </div>
-          <input id="opt-realistic" type="checkbox" checked class="w-4 h-4 accent-emerald-400 cursor-pointer">
-        </label>
-
-        <label class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition">
-          <div>
-            <div class="text-xs font-semibold text-rose-300">Speed Cameras &amp; Police Pursuit</div>
-            <div class="text-[10px] text-white/55">Triggers cruisers above 140 km/h</div>
-          </div>
-          <input id="opt-police" type="checkbox" checked class="w-4 h-4 accent-rose-500 cursor-pointer">
         </label>
 
         <button id="btn-photomode" class="flex items-center justify-between p-3 rounded-2xl bg-white/5 border border-white/10 cursor-pointer hover:bg-white/10 transition text-left sm:col-span-2">
@@ -491,96 +523,115 @@
         </button>
       </div>
 
-      <!-- Custom Paint & Underglow Garage -->
-      <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex flex-col gap-2.5">
-        <div class="flex items-center justify-between">
-          <span class="text-xs font-semibold text-white">Custom Paint &amp; Neon Underglow</span>
-          <span class="text-[10px] text-white/50">Applies to Sport Coupe &amp; Supercars</span>
-        </div>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-center gap-1.5">
-            <span class="text-[11px] text-white/60 mr-1">Body:</span>
-            <button data-paint="default" class="paint-btn w-6 h-6 rounded-full border-2 border-white bg-gradient-to-tr from-slate-200 to-rose-500 cursor-pointer" title="Stock Factory"></button>
-            <button data-paint="#dc2626" class="paint-btn w-6 h-6 rounded-full border border-white/40 bg-red-600 cursor-pointer" title="Rosso Corsa"></button>
-            <button data-paint="#0284c7" class="paint-btn w-6 h-6 rounded-full border border-white/40 bg-sky-600 cursor-pointer" title="Lahore Canal Blue"></button>
-            <button data-paint="#059669" class="paint-btn w-6 h-6 rounded-full border border-white/40 bg-emerald-600 cursor-pointer" title="Emerald Green"></button>
-            <button data-paint="#f59e0b" class="paint-btn w-6 h-6 rounded-full border border-white/40 bg-amber-500 cursor-pointer" title="Solar Gold"></button>
-            <button data-paint="#111827" class="paint-btn w-6 h-6 rounded-full border border-white/40 bg-gray-900 cursor-pointer" title="Obsidian Black"></button>
-            <button data-paint="#f8fafc" class="paint-btn w-6 h-6 rounded-full border border-white/40 bg-slate-50 cursor-pointer" title="Pearl White"></button>
-          </div>
-          <div class="flex items-center gap-1.5">
-            <span class="text-[11px] text-white/60 mr-1">Underglow:</span>
-            <button data-glow="none" class="glow-btn px-2 py-0.5 rounded-full text-[10px] bg-white/15 text-white cursor-pointer">Off</button>
-            <button data-glow="#22d3ee" class="glow-btn w-5 h-5 rounded-full bg-cyan-400 cursor-pointer" title="Cyan Neon"></button>
-            <button data-glow="#f43f5e" class="glow-btn w-5 h-5 rounded-full bg-rose-500 cursor-pointer" title="Crimson Neon"></button>
-            <button data-glow="#34d399" class="glow-btn w-5 h-5 rounded-full bg-emerald-400 cursor-pointer" title="Emerald Neon"></button>
-            <button data-glow="#facc15" class="glow-btn w-5 h-5 rounded-full bg-yellow-400 cursor-pointer" title="Gold Neon"></button>
+      <!-- TAB 3: Weather & Audio -->
+      <div class="mm-tab-panel hidden flex flex-col gap-3" data-tab-panel="world">
+        <div class="flex flex-col gap-2 p-3 rounded-2xl bg-white/5 border border-white/10">
+          <span class="settings-section-title">Environment <span>Weather &amp; time of day</span></span>
+          <div id="weather-pills" class="flex flex-wrap items-center gap-1.5">
+            <button data-weather="clear" class="weather-btn glass-btn active rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium cursor-pointer">Clear</button>
+            <button data-weather="golden" class="weather-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-white/80 cursor-pointer">Golden</button>
+            <button data-weather="rain" class="weather-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-sky-200 cursor-pointer">Monsoon</button>
+            <button data-weather="mist" class="weather-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-white/80 cursor-pointer">Misty</button>
+            <button data-weather="night" class="weather-btn glass-btn rounded-full px-2.5 py-1 text-[11px] sm:text-xs font-medium text-white/80 cursor-pointer">Night</button>
           </div>
         </div>
-      </div>
 
-      <!-- Lahore Ambient Radio Switcher -->
-      <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <div class="text-xs font-semibold text-amber-200">Lahore FM Ambient Radio</div>
-          <div class="text-[10px] text-white/55">Synthesized chill synth &amp; Sufi drone pad</div>
-        </div>
-        <div class="flex items-center gap-1.5">
-          <button data-radio="off" class="radio-btn glass-btn active rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer">Off</button>
-          <button data-radio="sufi" class="radio-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-amber-200 cursor-pointer">Sufi Raag</button>
-          <button data-radio="lofi" class="radio-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-sky-200 cursor-pointer">Canal Lo-Fi</button>
-        </div>
-      </div>
+        <label class="flex flex-col gap-2 p-3 rounded-2xl bg-white/5 border border-white/10">
+          <span class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-white">Master Audio Volume</span>
+            <span id="audio-volume-label" class="text-[10px] font-mono-num text-emerald-300">55%</span>
+          </span>
+          <input id="opt-audio-volume" type="range" min="0" max="100" step="5" value="55" class="w-full accent-emerald-400 cursor-pointer">
+        </label>
 
-      <!-- Real 3D Model (.GLB / .GLTF) Importer -->
-      <div class="p-3.5 rounded-2xl bg-white/5 border border-sky-400/25 flex flex-col gap-2.5">
-        <div class="flex items-center justify-between">
+        <div class="p-3.5 rounded-2xl bg-white/5 border border-white/10 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <div class="text-xs font-semibold text-sky-300">Load Real 3D Vehicle Model (.GLB / .GLTF)</div>
-            <div class="text-[10px] text-white/55">Pick a live 3D GLB preset, paste a .glb URL, or upload a local .glb file</div>
+            <div class="text-xs font-semibold text-amber-200">Lahore FM Ambient Radio</div>
+            <div class="text-[10px] text-white/55">Synthesized chill synth &amp; Sufi drone pad</div>
           </div>
-          <span id="glb-status" class="text-[10px] font-mono-num px-2 py-0.5 rounded bg-sky-500/20 text-sky-200">READY</span>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-1.5">
-          <button data-glb-preset="./2016_bugatti_chiron.glb" class="glb-preset-btn glass-btn rounded-full px-2.5 py-1 text-[11px] bg-white/10 text-sky-200 cursor-pointer">2016 Bugatti Chiron (.glb)</button>
-          <button data-glb-preset="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/CesiumMilkTruck/glTF-Binary/CesiumMilkTruck.glb" class="glb-preset-btn glass-btn rounded-full px-2.5 py-1 text-[11px] bg-white/10 text-amber-200 cursor-pointer">3D Delivery Truck (.glb)</button>
-          <button data-glb-preset="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/Buggy/glTF-Binary/Buggy.glb" class="glb-preset-btn glass-btn rounded-full px-2.5 py-1 text-[11px] bg-white/10 text-emerald-200 cursor-pointer">3D Off-Road Buggy (.glb)</button>
-        </div>
-
-        <div class="flex flex-col sm:flex-row gap-2">
-          <input id="glb-url-input" type="url" placeholder="https://example.com/supercar.glb" class="flex-1 rounded-xl bg-slate-900/90 border border-white/15 px-3 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-sky-400" />
-          <button id="btn-load-glb-url" class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold px-3.5 py-1.5 text-xs cursor-pointer transition">Load URL</button>
-          <label class="rounded-xl bg-white/15 hover:bg-white/25 text-white font-medium px-3.5 py-1.5 text-xs cursor-pointer text-center transition">
-            Upload .GLB
-            <input id="glb-file-input" type="file" accept=".glb,.gltf" class="hidden" />
-          </label>
+          <div class="flex items-center gap-1.5">
+            <button data-radio="off" class="radio-btn glass-btn active rounded-full px-2.5 py-1 text-[11px] font-medium cursor-pointer">Off</button>
+            <button data-radio="sufi" class="radio-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-amber-200 cursor-pointer">Sufi Raag</button>
+            <button data-radio="lofi" class="radio-btn glass-btn rounded-full px-2.5 py-1 text-[11px] font-medium text-sky-200 cursor-pointer">Canal Lo-Fi</button>
+          </div>
         </div>
       </div>
-      <p class="text-[10px] text-white/45 leading-relaxed">
-        Vehicle models: <a class="underline hover:text-white/80" href="https://sketchfab.com/DanielZhabotinsky" target="_blank" rel="noopener">Daniel Zhabotinsky</a>
-        and <a class="underline hover:text-white/80" href="https://sketchfab.com/Nirmal.Justin" target="_blank" rel="noopener">Nirmal.Justin</a>,
-        licensed <a class="underline hover:text-white/80" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, optimised for the game.
-        City textures: <a class="underline hover:text-white/80" href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0).
-        Audio loops: original procedural synthesis by Mellow Miles (CC0).
-        Real Mall Road streets: map data &copy; <a class="underline hover:text-white/80" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL).
-      </p>
+
+      <!-- TAB 4: 3D Models & Credits -->
+      <div class="mm-tab-panel hidden flex flex-col gap-3" data-tab-panel="models">
+        <div class="p-3.5 rounded-2xl bg-white/5 border border-sky-400/25 flex flex-col gap-2.5">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-xs font-semibold text-sky-300">Load Real 3D Vehicle Model (.GLB / .GLTF)</div>
+              <div class="text-[10px] text-white/55">Pick a live 3D GLB preset, paste a .glb URL, or upload a local .glb file</div>
+            </div>
+            <span id="glb-status" class="text-[10px] font-mono-num px-2 py-0.5 rounded bg-sky-500/20 text-sky-200">READY</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button data-glb-preset="./2016_bugatti_chiron.glb" class="glb-preset-btn glass-btn rounded-full px-2.5 py-1 text-[11px] bg-white/10 text-sky-200 cursor-pointer">2016 Bugatti Chiron (.glb)</button>
+            <button data-glb-preset="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/CesiumMilkTruck/glTF-Binary/CesiumMilkTruck.glb" class="glb-preset-btn glass-btn rounded-full px-2.5 py-1 text-[11px] bg-white/10 text-amber-200 cursor-pointer">3D Delivery Truck (.glb)</button>
+            <button data-glb-preset="https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Models/master/2.0/Buggy/glTF-Binary/Buggy.glb" class="glb-preset-btn glass-btn rounded-full px-2.5 py-1 text-[11px] bg-white/10 text-emerald-200 cursor-pointer">3D Off-Road Buggy (.glb)</button>
+          </div>
+
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input id="glb-url-input" type="url" placeholder="https://example.com/supercar.glb" class="flex-1 rounded-xl bg-slate-900/90 border border-white/15 px-3 py-1.5 text-xs text-white placeholder-white/40 focus:outline-none focus:border-sky-400" />
+            <button id="btn-load-glb-url" class="rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold px-3.5 py-1.5 text-xs cursor-pointer transition">Load URL</button>
+            <label class="rounded-xl bg-white/15 hover:bg-white/25 text-white font-medium px-3.5 py-1.5 text-xs cursor-pointer text-center transition">
+              Upload .GLB
+              <input id="glb-file-input" type="file" accept=".glb,.gltf" class="hidden" />
+            </label>
+          </div>
+        </div>
+        <p class="text-[10px] text-white/45 leading-relaxed">
+          Vehicle models: <a class="underline hover:text-white/80" href="https://sketchfab.com/DanielZhabotinsky" target="_blank" rel="noopener">Daniel Zhabotinsky</a>
+          and <a class="underline hover:text-white/80" href="https://sketchfab.com/Nirmal.Justin" target="_blank" rel="noopener">Nirmal.Justin</a>,
+          licensed <a class="underline hover:text-white/80" href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>, optimised for the game.
+          City textures: <a class="underline hover:text-white/80" href="https://polyhaven.com" target="_blank" rel="noopener">Poly Haven</a> (CC0).
+          Audio loops: original procedural synthesis by Mellow Miles (CC0).
+          Real Mall Road streets: map data &copy; <a class="underline hover:text-white/80" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a> (ODbL).
+        </p>
+      </div>
     </div>
   </div>
+  <script>
+    (function () {
+      var modal = document.getElementById('settings-modal');
+      if (!modal) return;
+      var tabs = modal.querySelectorAll('.mm-tab-btn');
+      var panels = modal.querySelectorAll('.mm-tab-panel');
+      tabs.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var target = btn.getAttribute('data-tab');
+          tabs.forEach(function (t) {
+            var active = t === btn;
+            t.classList.toggle('active', active);
+            t.setAttribute('aria-selected', String(active));
+          });
+          panels.forEach(function (p) {
+            p.classList.toggle('hidden', p.getAttribute('data-tab-panel') !== target);
+          });
+        });
+      });
+    })();
+  </script>
 
   <!-- Interactive Full 3D Route Map Modal (Toggle with M) -->
-  <div id="map3d-modal" class="fixed inset-0 z-30 hidden flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
-    <div class="glass-pill rounded-3xl max-w-3xl w-full p-5 sm:p-6 text-white shadow-2xl border border-white/15 flex flex-col gap-4 max-h-[92vh]">
+  <div id="map3d-modal" class="mm-backdrop hidden">
+    <div class="mm-modal mm-panel flex flex-col gap-4">
       <div class="flex items-center justify-between border-b border-white/10 pb-3">
         <h3 id="map3d-title" class="text-base sm:text-lg font-semibold tracking-tight flex items-center gap-2">
           <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>
           <span>3D Route Navigator</span>
         </h3>
-        <button id="close-3dmap" class="rounded-full p-2 text-white/70 hover:text-white hover:bg-white/10 cursor-pointer">
-          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
-          </svg>
-        </button>
+        <div class="flex items-center gap-2">
+          <button id="map-view-toggle" class="hidden glass-btn rounded-full px-3 py-1.5 text-[11px] font-semibold text-sky-100 border border-sky-300/30 bg-white/10 cursor-pointer">Street map</button>
+          <button id="close-3dmap" class="rounded-full p-2 text-white/70 hover:text-white hover:bg-white/10 cursor-pointer">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+            </svg>
+          </button>
+        </div>
       </div>
       <div class="relative w-full h-72 sm:h-[26rem] rounded-2xl overflow-hidden bg-slate-900 border border-white/10">
         <canvas id="map3d-canvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
@@ -600,8 +651,8 @@
   </div>
 
   <!-- Interactive 3D World Globe Modal (Toggle with W or Top-Left Button) -->
-  <div id="worldmap-modal" class="fixed inset-0 z-30 hidden flex items-center justify-center p-4 bg-slate-950/75 backdrop-blur-md">
-    <div class="glass-pill rounded-3xl max-w-3xl w-full p-5 sm:p-6 text-white shadow-2xl border border-white/15 flex flex-col gap-4 max-h-[88vh] overflow-y-auto">
+  <div id="worldmap-modal" class="mm-backdrop hidden">
+    <div class="mm-modal mm-panel flex flex-col gap-4">
       <div class="flex items-center justify-between border-b border-white/10 pb-3">
         <div>
           <h3 class="text-base sm:text-lg font-semibold tracking-tight flex items-center gap-2">
@@ -717,6 +768,28 @@
 
       <!-- Compact Side Telemetry Stack -->
       <div class="hud-telemetry-stack">
+        <!-- Live RPM Bar -->
+        <div class="hud-rpm-row">
+          <div class="flex items-center justify-between w-full">
+            <span class="hud-caption">RPM LOAD</span>
+            <span id="hud-rpm-val" class="font-mono-num text-[11px] font-semibold text-[#F0F1ED]">15%</span>
+          </div>
+          <div class="hud-rpm-track" aria-hidden="true">
+            <div id="hud-rpm-bar" class="hud-rpm-fill" style="width: 15%"></div>
+          </div>
+        </div>
+
+        <!-- Vehicle Condition -->
+        <div class="hud-cond-row">
+          <div class="flex items-center justify-between w-full">
+            <span class="hud-caption">CONDITION</span>
+            <span id="hud-condition" class="font-mono-num text-[11px] font-semibold text-[#DCA84E]">100%</span>
+          </div>
+          <div class="hud-cond-track" aria-hidden="true">
+            <div id="hud-condition-bar" class="hud-cond-fill" style="width: 100%"></div>
+          </div>
+        </div>
+
         <div class="hide-touch hud-metric">
           <span class="hud-caption">DISTANCE</span>
           <span id="hud-dist" class="font-mono-num text-sm font-medium text-white/90">0.0 km</span>
@@ -725,6 +798,18 @@
         <div class="hide-touch hud-metric hud-chai">
           <span class="hud-caption">CHAI</span>
           <span id="hud-chai" class="font-mono-num text-sm font-semibold text-amber-200">0</span>
+        </div>
+
+        <!-- Traffic & Pedestrian Awareness Indicators -->
+        <div class="hide-touch hud-awareness-row" role="status" aria-label="Road awareness">
+          <span id="hud-traffic-ind" class="hud-aware-chip" title="Ambient traffic status">
+            <span class="hud-aware-dot"></span>
+            <span>TRF: <b id="hud-traffic-val">OFF</b></span>
+          </span>
+          <span id="hud-ped-ind" class="hud-aware-chip" title="Pedestrian activity">
+            <span class="hud-aware-dot"></span>
+            <span>PED: <b id="hud-ped-val">NONE</b></span>
+          </span>
         </div>
 
         <div id="hud-drift-divider" class="hud-divider hidden" aria-hidden="true"></div>
@@ -774,7 +859,7 @@
 
   <!-- First-load indicator (hidden by the game once the streets are built) -->
 
-  <div id="boot-loader" class="fixed top-3 left-1/2 -translate-x-1/2 z-40 glass-pill rounded-full px-4 py-2 flex items-center gap-2.5 text-xs text-white/85 pointer-events-none">
+  <div id="boot-loader" class="fixed top-3 left-1/2 -translate-x-1/2 z-40 glass-pill rounded-full px-4 py-2 flex items-center gap-2.5 text-xs text-white/85 pointer-events-none" role="status" aria-live="polite">
 
     <span class="w-3 h-3 rounded-full border-2 border-white/30 border-t-emerald-300 animate-spin"></span>
 
@@ -845,6 +930,49 @@
     </div>
   </div>
 
+  <!-- Pause Menu Modal (Toggle with Esc or Top-Bar Pause Button) -->
+  <div id="pause-modal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title" aria-hidden="true">
+    <div class="pause-shell">
+      <div class="pause-header">
+        <div>
+          <div class="pause-kicker">SESSION PAUSED</div>
+          <h3 id="pause-title" class="pause-heading">Mellow Miles</h3>
+        </div>
+        <span class="pause-badge">ESC</span>
+      </div>
+      <div class="pause-session" aria-label="Current drive">
+        <div><span>ROUTE</span><strong id="pause-route">—</strong></div>
+        <div><span>VEHICLE</span><strong id="pause-vehicle">—</strong></div>
+      </div>
+      <div class="pause-actions">
+        <button id="btn-pause-resume" type="button" class="pause-btn pause-btn-primary">
+          <span>Resume Drive</span>
+          <kbd>ESC</kbd>
+        </button>
+        <button id="btn-pause-garage" type="button" class="pause-btn">
+          <span>Garage &amp; Settings</span>
+          <kbd>O</kbd>
+        </button>
+        <button id="btn-pause-world" type="button" class="pause-btn">
+          <span>World Globe</span>
+          <kbd>W</kbd>
+        </button>
+        <button id="btn-pause-map" type="button" class="pause-btn">
+          <span>3D Route Map</span>
+          <kbd>M</kbd>
+        </button>
+        <button id="btn-pause-reset" type="button" class="pause-btn">
+          <span>Reset Vehicle to Road</span>
+          <kbd>R</kbd>
+        </button>
+        <button id="btn-pause-mainmenu" type="button" class="pause-btn pause-btn-danger">
+          <span>Return to Main Menu</span>
+          <span>↗</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Browsers or devices without WebGL get a clear message instead of a blank screen -->
   <script>
     (function () {
@@ -855,6 +983,73 @@
       box.style.cssText = 'position:fixed;inset:0;z-index:100;display:flex;align-items:center;justify-content:center;padding:24px;background:#0f172a;color:#fff;font:15px/1.5 system-ui,sans-serif;text-align:center';
       box.innerHTML = '<div style="max-width:420px"><h1 style="font-size:20px;margin:0 0 8px">Mellow Miles needs 3D graphics (WebGL)</h1><p style="opacity:.75;margin:0">Your browser or device has WebGL turned off. Try the latest Chrome, Edge or Firefox, and turn on hardware acceleration in the browser settings.</p></div>';
       document.body.appendChild(box);
+    })();
+  </script>
+  <!-- Screen-stack & modal focus-trap manager (game-ui-ux) -->
+  <script>
+    (function () {
+      var modalIds = ['welcome-modal', 'pause-modal', 'settings-modal', 'map3d-modal', 'worldmap-modal'];
+      var stack = [];
+      var FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])';
+
+      function isVisible(el) {
+        return el && !el.classList.contains('hidden') && el.style.display !== 'none';
+      }
+
+      function getFocusable(root) {
+        return Array.prototype.slice.call(root.querySelectorAll(FOCUSABLE)).filter(function (el) {
+          return el.offsetParent !== null || el.getClientRects().length > 0;
+        });
+      }
+
+      function onOpen(modal) {
+        if (stack.some(function (entry) { return entry.modal === modal; })) return;
+        stack.push({ modal: modal, opener: document.activeElement });
+        var items = getFocusable(modal);
+        if (items.length) setTimeout(function () { items[0].focus(); }, 0);
+      }
+
+      function onClose(modal) {
+        for (var i = stack.length - 1; i >= 0; i--) {
+          if (stack[i].modal === modal) {
+            var opener = stack[i].opener;
+            stack.splice(i, 1);
+            if (stack.length) {
+              var topItems = getFocusable(stack[stack.length - 1].modal);
+              if (topItems.length) topItems[0].focus();
+            } else if (opener && typeof opener.focus === 'function' && document.contains(opener)) {
+              opener.focus();
+            }
+            break;
+          }
+        }
+      }
+
+      document.addEventListener('keydown', function (e) {
+        if (!stack.length || e.key !== 'Tab') return;
+        var topModal = stack[stack.length - 1].modal;
+        var items = getFocusable(topModal);
+        if (!items.length) return;
+        var first = items[0];
+        var last = items[items.length - 1];
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
+      });
+
+      modalIds.forEach(function (id) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        if (isVisible(el)) onOpen(el);
+        new MutationObserver(function () {
+          if (isVisible(el)) onOpen(el);
+          else onClose(el);
+        }).observe(el, { attributes: true, attributeFilter: ['class', 'style'] });
+      });
     })();
   </script>
   <script type="module" src="./src/main.js"></script>
