@@ -224,7 +224,24 @@
       ctx.fillStyle = '#cfc6b6';
       ctx.strokeStyle = '#b5ab99';
       ctx.lineWidth = 1;
-      (map.buildings || []).forEach(([cx, cz, hx, hz, yaw]) => {
+      // Real outlines where the map has them (tiled maps: every tile downloaded so far), culled to
+      // the view; older maps only have oriented boxes
+      const outlines = world.mapFootprints ? world.mapFootprints() : map.footprints || [];
+      if (outlines.length) {
+        const x0 = view.cx - W / 2 / s, x1 = view.cx + W / 2 / s, z0 = view.cz - H / 2 / s, z1 = view.cz + H / 2 / s;
+        ctx.beginPath();
+        outlines.forEach(fp => {
+          const b = fp._b;
+          if (b && (b[2] < x0 || b[0] > x1 || b[3] < z0 || b[1] > z1)) return;
+          const p = fp.p;
+          ctx.moveTo(toX(p[0]), toY(p[1]));
+          for (let i = 2; i + 1 < p.length; i += 2) ctx.lineTo(toX(p[i]), toY(p[i + 1]));
+          ctx.closePath();
+        });
+        ctx.fill();
+        if (s > 0.6) ctx.stroke();
+      }
+      (outlines.length ? [] : map.buildings || []).forEach(([cx, cz, hx, hz, yaw]) => {
         const co = Math.cos(yaw), si = Math.sin(yaw);
         const pt = (sx, sz) => [toX(cx + co * sx * hx + si * sz * hz), toY(cz - si * sx * hx + co * sz * hz)];
         const c = [pt(-1, -1), pt(1, -1), pt(1, 1), pt(-1, 1)];
@@ -318,8 +335,20 @@
           ctx.fillText(p.name, x + 9, y);
         }
       });
-      // the car
+      // the car: "you are here" with a pulsing halo, so it is easy to find on a big map
       const px = toX(player.x), py = toY(player.z);
+      const pulse = (performance.now() % 1600) / 1600;
+      ctx.fillStyle = `rgba(37, 99, 235, ${0.28 * (1 - pulse)})`;
+      ctx.beginPath();
+      ctx.arc(px, py, 16 + pulse * 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = 'rgba(37, 99, 235, 0.18)';
+      ctx.strokeStyle = 'rgba(37, 99, 235, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(px, py, 17, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
       ctx.save();
       ctx.translate(px, py);
       ctx.rotate(-player.yaw);
@@ -327,10 +356,10 @@
       ctx.strokeStyle = '#fff';
       ctx.lineWidth = 2.5;
       ctx.beginPath();
-      ctx.moveTo(0, -12);
-      ctx.lineTo(8, 9);
-      ctx.lineTo(0, 4);
-      ctx.lineTo(-8, 9);
+      ctx.moveTo(0, -15);
+      ctx.lineTo(10, 11);
+      ctx.lineTo(0, 5);
+      ctx.lineTo(-10, 11);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();

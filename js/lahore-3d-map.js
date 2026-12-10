@@ -91,7 +91,7 @@
         vert(ax, y1, az, r, g, b);
       }
       // Roof: triangle fan (the data can be concave, but the silhouettes read fine at this size).
-      const rx = X(poly[0]), rz = Z(poly[0]);
+      const rx = X(poly[0]), rz = Z(poly[1]);
       for (let i = 1; i < n - 1; i++) {
         vert(rx, y1, rz, tr, tg, tb);
         vert(X(poly[i * 2]), y1, Z(poly[i * 2 + 1]), tr, tg, tb);
@@ -160,7 +160,11 @@
 
     // ---------------------------------------------------------------- buildings
     const bPos = [], bCol = [];
-    const footprints = (map.footprints && map.footprints.length ? map.footprints : null) ||
+    // Real outlines (tiled maps: all tiles downloaded so far), within reach of the camera
+    const known = world.mapFootprints ? world.mapFootprints() : map.footprints || [];
+    const REACH = 1600;
+    const near = known.filter(f => !f._b || (f._b[2] > ox - REACH && f._b[0] < ox + REACH && f._b[3] > oz - REACH && f._b[1] < oz + REACH));
+    const footprints = (near.length ? near : null) ||
       (map.buildings || []).map(([cx, cz, hx, hz, yaw]) => {
         const co = Math.cos(yaw || 0), si = Math.sin(yaw || 0);
         const pt = (sx, sz) => [cx + co * sx * hx + si * sz * hz, cz - si * sx * hx + co * sz * hz];

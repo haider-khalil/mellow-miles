@@ -2291,6 +2291,44 @@
       };
       setTimeout(run, 0);
     }
+    // For the map views: every building outline known so far (all tiles whose JSON has arrived),
+    // each with a bounding box for culling. loadAllTileData() fetches the rest without building them.
+    let outlineCache = null, outlineVersion = 0, outlineCacheVersion = -1;
+    function mapFootprints() {
+      if (!tileInfo) return map && map.footprints ? map.footprints : [];
+      if (outlineCache && outlineCacheVersion === outlineVersion) return outlineCache;
+      outlineCache = [];
+      tileInfo.items.forEach(item => {
+        const st = tileState.get(tileKeyOf(item));
+        if (st && st.data) st.data.footprints.forEach(fp => outlineCache.push(fp));
+      });
+      outlineCache.forEach(fp => {
+        if (fp._b) return;
+        let a = Infinity, b = Infinity, c = -Infinity, d = -Infinity;
+        for (let i = 0; i + 1 < fp.p.length; i += 2) { a = Math.min(a, fp.p[i]); c = Math.max(c, fp.p[i]); b = Math.min(b, fp.p[i + 1]); d = Math.max(d, fp.p[i + 1]); }
+        fp._b = [a, b, c, d];
+      });
+      outlineCacheVersion = outlineVersion;
+      return outlineCache;
+    }
+    function loadAllTileData() {
+      if (!tileInfo) return Promise.resolve();
+      return Promise.all(tileInfo.items.map(item => {
+        const key = tileKeyOf(item);
+        let st = tileState.get(key);
+        if (st && (st.data || st.status === 'failed')) return null;
+        if (st && st.promise) return st.promise;
+        if (!st) { st = { item, data: null, status: 'loading', built: null }; tileState.set(key, st); }
+        st.promise = fetchTile(st);
+        return st.promise;
+      }));
+    }
+    function fetchTile(st) {
+      return fetch(tileBase + st.item.file)
+        .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
+        .then(data => { st.data = data; if (st.status === 'loading') st.status = 'ready'; outlineVersion++; })
+        .catch(err => { st.status = 'failed'; console.warn('[Mellow Miles city] tile ' + tileKeyOf(st.item) + ' failed to load', err); });
+    }
     function buildTileNow(st) {   // the spawn tiles, before the first frame
       startTile(st);
       while (stepTile());
@@ -2321,10 +2359,7 @@
         if (!st) {
           st = { item, data: null, status: 'loading', built: null };
           tileState.set(key, st);
-          fetch(tileBase + item.file)
-            .then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); })
-            .then(data => { st.data = data; st.status = 'ready'; })
-            .catch(err => { st.status = 'failed'; console.warn('[Mellow Miles city] tile ' + key + ' failed to load', err); });
+          st.promise = fetchTile(st);
           continue;
         }
         if (st.status === 'ready' && !st.built && d < nextD) { next = st; nextD = d; }
@@ -2375,6 +2410,8 @@
       materials: { mat, facadeMats, shopMat, shopMat2, signMat, glowMats: [signMat], textures: T },
       footprintsSkipped,
       apronMs,
+      mapFootprints,
+      loadAllTileData,
       // streamed tiles: onTileColliders(added, removed) keeps the physics world in step
       set onTileColliders(fn) { onTileColliders = fn; },
       tileStats() {

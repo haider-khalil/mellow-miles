@@ -4539,7 +4539,7 @@
     let map3dDistance = 54;
     let map3dOffsetZ = 4;
     const map3dTarget = new THREE.Vector3(0, 0, -18);
-    let map3dMode = '3d';          // real-street maps: '3d' city model or 'street' top-down map
+    let map3dMode = 'street';      // real-street maps: 'street' top-down map (default) or '3d' city model
     let lahore3DMap = null;
     const mapViewToggle = document.getElementById('map-view-toggle');
 
@@ -4600,6 +4600,8 @@
       if (useStreetMap) {
         map2dView.cx = state.x;
         map2dView.cz = state.z;
+        map2dView.follow = true;
+        map2dCenterBtn.classList.add('is-following');
         map2dGoogle.href = realWorld.googleMapsUrl(state.x, state.z);
       }
 
@@ -4707,13 +4709,17 @@
     const map2dCanvas = document.getElementById('map2d-canvas');
     const map2dControls = document.getElementById('map2d-controls');
     const map2dGoogle = document.getElementById('map2d-google');
-    const map2dView = { cx: 0, cz: 0, scale: 0.55, route: null, destination: null };
+    // follow: keep the car in the middle until the player drags the map (◎ turns it back on)
+    const map2dView = { cx: 0, cz: 0, scale: 0.55, route: null, destination: null, follow: true };
+    let map2dLinkFrame = 0;
     let map2dDrag = null;
     function zoomMap2d(f) {
       map2dView.scale = THREE.MathUtils.clamp(map2dView.scale * f, 0.15, 3);
     }
     map2dCanvas.addEventListener('pointerdown', e => {
       map2dDrag = { x: e.clientX, y: e.clientY };
+      map2dView.follow = false;
+      map2dCenterBtn.classList.remove('is-following');
       map2dCanvas.setPointerCapture(e.pointerId);
     });
     map2dCanvas.addEventListener('pointermove', e => {
@@ -4731,7 +4737,10 @@
     }, { passive: false });
     document.getElementById('map2d-zoom-in').addEventListener('click', () => zoomMap2d(1.3));
     document.getElementById('map2d-zoom-out').addEventListener('click', () => zoomMap2d(1 / 1.3));
-    document.getElementById('map2d-center').addEventListener('click', () => {
+    const map2dCenterBtn = document.getElementById('map2d-center');
+    map2dCenterBtn.addEventListener('click', () => {
+      map2dView.follow = true;
+      map2dCenterBtn.classList.add('is-following');
       map2dView.cx = state.x;
       map2dView.cz = state.z;
       if (realWorld) map2dGoogle.href = realWorld.googleMapsUrl(state.x, state.z);
@@ -4746,6 +4755,11 @@
       map2dView.route = route ? route.path.pts : null;
       map2dView.destination = cityNav ? cityNav.destination : null;
       map2dView.dpr = dpr;
+      if (map2dView.follow) {
+        map2dView.cx = state.x;
+        map2dView.cz = state.z;
+        if (++map2dLinkFrame % 60 === 0) map2dGoogle.href = realWorld.googleMapsUrl(state.x, state.z);
+      }
       realWorld.drawMap(map2dCanvas, state, map2dView);
     }
 
@@ -4795,6 +4809,13 @@
       map3dModal.classList.toggle('hidden', !is3DMapOpen);
       if (is3DMapOpen) {
         rebuild3DMapScene();
+        // Tiled maps: fetch every tile's outlines for the map (about 400 KB, no 3D building);
+        // the street map redraws each frame, the 3D city is rebuilt once they have arrived
+        if (isCityMode() && cityWorld && cityWorld.loadAllTileData) {
+          cityWorld.loadAllTileData().then(() => {
+            if (is3DMapOpen && map3dMode === '3d') rebuild3DMapScene();
+          });
+        }
       }
     }
 
@@ -5854,9 +5875,9 @@
     }
 
     loadPlayerProgress();
-    // Players start on the real Mall Road streets. A route switch that reloads the page comes back
+    // Players start in Central Lahore 3D (real streets and buildings, streamed in tiles). A route switch that reloads the page comes back
     // to the chosen route without the welcome card; sound starts on the first key or tap.
-    let startRoute = 'lahore_mallroad';
+    let startRoute = 'lahore_centre';
     let skipWelcome = false;
     try {
       const saved = sessionStorage.getItem('mellowMilesRoute');

@@ -1670,3 +1670,38 @@ body.touch-ui #minimap-panel { width: 8.5rem; bottom: calc(150px + env(safe-area
 @media (min-width: 1800px) {
   body > header.fixed { padding-left: max(28px,env(safe-area-inset-left)); padding-right: max(28px,env(safe-area-inset-right)); }
 }
+
+/* ============================================================
+   ROUTE NAVIGATOR (M): a big map, with the places beside it
+   ============================================================ */
+body #map3d-modal > .mm-modal {
+  width: min(1480px, 96vw) !important;
+  max-width: none !important;
+  height: min(92vh, 980px) !important;
+  max-height: none !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 14px !important;
+}
+body #map3d-modal > .mm-modal > :first-child { grid-column: 1 / -1; }
+body #map3d-modal #map3d-stage { height: 100% !important; min-height: 0; }
+body #map3d-modal #map3d-places {
+  flex-direction: column;
+  flex-wrap: nowrap;
+  align-items: stretch;
+  align-content: flex-start;
+  max-height: none !important;
+  min-height: 0;
+  overflow-y: auto;
+}
+body #map3d-modal #map3d-places > * { text-align: left; }
+/* ◎ is highlighted while the map follows the car */
+#map2d-center.is-following { background: var(--c-amber, #d9a441) !important; color: #111418 !important; }
+@media (max-width: 860px) {
+  body #map3d-modal > .mm-modal {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr) auto;
+  }
+  body #map3d-modal #map3d-places { flex-direction: row; flex-wrap: wrap; max-height: 22vh !important; }
+}
