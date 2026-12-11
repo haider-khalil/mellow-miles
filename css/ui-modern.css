@@ -1,192 +1,159 @@
 /*
- * Mellow Miles — dialogs as a driver's logbook (loaded last).
- * Solid warm paper, a heritage-green name plate with cream lettering and an amber rule:
- * the same plate the landmark signs use in the city, so the menus and the streets match.
+ * Mellow Miles — neutral glass interface (loaded last, over ui-theme.css and aaa-ui.css).
+ * Dark neutral frosted glass (no blue cast), white type, soft large radii, one warm accent.
+ * Covers the driving HUD, settings sheet, logbook, pause card, map dialogs and place titles.
  */
 :root {
-  --p-paper: #F3EADB;
-  --p-card: #FBF6EC;
-  --p-card-hi: #FFFDF7;
-  --p-rule: #E2D5BF;
-  --p-ink: #221C15;
-  --p-ink-2: #5F5345;
-  --p-ink-3: #8C7F6C;
-  --p-plate: #17392D;
-  --p-plate-2: #1F4A3B;
-  --p-cream: #F6EBD2;
-  --p-amber: #E9A21B;
-  --p-amber-deep: #9A5B00;
-  --p-ease: cubic-bezier(0.22, 1, 0.36, 1);
-  --p-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.35 0 0 0 0 0.26 0 0 0 0 0.12 0 0 0 0.06 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  --g-glass: rgba(20, 20, 22, 0.56);
+  --g-glass-strong: rgba(22, 22, 25, 0.8);
+  --g-glass-hover: rgba(38, 38, 42, 0.66);
+  --g-blur: blur(18px) saturate(160%);
+  --g-blur-strong: blur(30px) saturate(170%);
+  --g-edge: rgba(255, 255, 255, 0.1);
+  --g-edge-hi: rgba(255, 255, 255, 0.18);
+  --g-fill: rgba(255, 255, 255, 0.06);
+  --g-fill-hi: rgba(255, 255, 255, 0.11);
+  --g-fill-on: rgba(255, 255, 255, 0.16);
+  --g-text: #FFFFFF;
+  --g-text-2: rgba(255, 255, 255, 0.66);
+  --g-text-3: rgba(255, 255, 255, 0.44);
+  --g-accent: #FF8A1F;
+  --g-accent-hi: #FFA24D;
+  --g-accent-soft: rgba(255, 138, 31, 0.18);
+  --g-accent-ink: #FFFFFF;
+  --g-shadow: 0 10px 30px rgba(0, 0, 0, 0.28), 0 1px 2px rgba(0, 0, 0, 0.2);
+  --g-shadow-big: 0 30px 80px rgba(0, 0, 0, 0.45), 0 4px 14px rgba(0, 0, 0, 0.25);
+  --g-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --g-font: 'Overpass', system-ui, -apple-system, sans-serif;
+  --g-mono: 'Overpass Mono', ui-monospace, monospace;
 }
 
-@keyframes p-sheet-in { from { transform: translateX(36px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes p-up-in { from { transform: translateY(32px); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes p-pop-in { from { transform: translateY(12px) scale(0.98); opacity: 0; } to { transform: none; opacity: 1; } }
-@keyframes p-veil { from { opacity: 0; } to { opacity: 1; } }
+@keyframes g-sheet-in { from { transform: translateX(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes g-up-in { from { transform: translateY(32px); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes g-pop-in { from { transform: translateY(10px) scale(0.98); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes g-veil { from { opacity: 0; } to { opacity: 1; } }
 
-/* ---------------------------------------------------------------- veils */
+/* ======================================================================= DIALOGS */
 html body #settings-modal,
-html body #pause-modal,
 html body .mm-backdrop {
-  background: linear-gradient(90deg, rgba(28, 18, 8, 0.08) 0%, rgba(28, 18, 8, 0.5) 100%);
+  background: linear-gradient(90deg, rgba(0, 0, 0, 0) 0%, rgba(0, 0, 0, 0.35) 100%);
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
-  animation: p-veil 200ms ease both;
+  animation: g-veil 200ms ease both;
 }
 html body #pause-modal,
 html body #map3d-modal,
 html body #worldmap-modal {
-  background: rgba(28, 18, 8, 0.45);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: g-veil 200ms ease both;
 }
 
 /* ---------------------------------------------------------- settings sheet */
-html body #settings-modal {
-  align-items: stretch;
-  justify-content: flex-end;
-  padding: 14px;
-}
+html body #settings-modal { align-items: stretch; justify-content: flex-end; padding: 14px; }
 html body #settings-modal > div {
-  width: min(100%, 560px);
-  max-width: 560px;
+  width: min(100%, 540px);
+  max-width: 540px;
   height: 100%;
   max-height: none;
   margin: 0;
   gap: 18px;
-  padding: 0 26px 28px;
+  padding: 24px 24px 28px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  border: 0;
-  border-radius: 18px;
-  background: var(--p-grain), var(--p-paper);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-  color: var(--p-ink);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.6) inset, 0 28px 70px rgba(20, 12, 4, 0.45), 0 4px 14px rgba(20, 12, 4, 0.2);
-  animation: p-sheet-in 340ms var(--p-ease) both;
-  font-family: 'Overpass', system-ui, sans-serif;
-  scrollbar-color: rgba(95, 83, 69, 0.35) transparent;
+  border: 1px solid var(--g-edge);
+  border-radius: 24px;
+  background: var(--g-glass-strong);
+  backdrop-filter: var(--g-blur-strong);
+  -webkit-backdrop-filter: var(--g-blur-strong);
+  color: var(--g-text);
+  box-shadow: var(--g-shadow-big), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: g-sheet-in 320ms var(--g-ease) both;
+  font-family: var(--g-font);
+  scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
 }
 html body #settings-modal > div::before { display: none; }
-html body #settings-modal > div > * { flex-shrink: 0; }   /* a long tab must scroll, not squeeze the header and tabs */
+html body #settings-modal > div > * { flex-shrink: 0; }   /* a long tab scrolls instead of squeezing the header and tabs */
 
-/* the name plate */
-html body #settings-modal > div > div:first-child {
-  position: relative;
-  margin: 0 -26px;
-  padding: 24px 26px 22px;
-  border: 0;
-  background:
-    radial-gradient(120% 140% at 0% 0%, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 60%),
-    var(--p-plate);
-  box-shadow: inset 0 -3px 0 var(--p-amber);
-}
-html body #settings-modal > div > div:first-child::after {
-  content: '';
-  position: absolute;
-  inset: 8px;
-  border: 1.5px solid rgba(246, 235, 210, 0.28);
-  border-radius: 10px;
-  pointer-events: none;
-}
-html body #settings-modal h3 {
-  color: var(--p-cream);
-  font: 900 27px/1.02 'Overpass', system-ui, sans-serif;
-  letter-spacing: -0.02em;
-}
+html body #settings-modal > div > div:first-child { border: 0; padding-bottom: 0; }
+html body #settings-modal h3 { color: var(--g-text); font: 800 24px/1.1 var(--g-font); letter-spacing: -0.02em; }
 html body #settings-modal h3 > span:first-child { display: none; }
-html body #settings-modal h3 + p {
-  margin-top: 7px;
-  color: rgba(246, 235, 210, 0.72);
-  font-size: 13px;
-  line-height: 1.4;
-}
-html body #close-settings {
-  position: relative;
-  z-index: 1;
-  min-width: 40px;
-  min-height: 40px;
-  color: var(--p-cream);
-  background: rgba(246, 235, 210, 0.1);
-  border: 1.5px solid rgba(246, 235, 210, 0.35);
+html body #settings-modal h3 + p { margin-top: 6px; color: var(--g-text-2); font-size: 13px; line-height: 1.4; }
+html body #close-settings,
+html body #close-3dmap,
+html body #close-worldmap {
+  min-width: 38px;
+  min-height: 38px;
+  color: var(--g-text);
+  background: var(--g-fill);
+  border: 0;
   border-radius: 999px;
-  transition: background 160ms ease, transform 160ms var(--p-ease);
+  transition: background 160ms ease, transform 160ms var(--g-ease);
 }
-html body #close-settings:hover { color: #fff; background: rgba(246, 235, 210, 0.2); }
-html body #close-settings:active { transform: scale(0.94); }
+html body #close-settings:hover,
+html body #close-3dmap:hover,
+html body #close-worldmap:hover { background: var(--g-fill-hi); }
+html body #close-settings:active,
+html body #close-3dmap:active,
+html body #close-worldmap:active { transform: scale(0.94); }
 
-/* tabs: index tabs along the top of the page */
+/* segmented tabs */
 html body #settings-modal .mm-tabs {
   position: relative;
-  z-index: 2;
   display: flex;
-  gap: 4px;
-  margin: -18px -26px 0;
-  padding: 10px 22px 0;
+  gap: 2px;
+  margin: 0;
+  padding: 4px;
   border: 0;
-  border-bottom: 1px solid var(--p-rule);
-  border-radius: 0;
-  background: var(--p-grain), #EBDFCB;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
   overflow-x: auto;
   scrollbar-width: none;
 }
 html body #settings-modal .mm-tabs::-webkit-scrollbar { display: none; }
 html body #settings-modal .mm-tab-btn {
-  position: relative;
-  flex: 0 0 auto;
-  height: auto;
-  margin-bottom: -1px;
-  padding: 11px 14px 10px;
-  border: 1px solid transparent;
-  border-bottom: 0;
-  border-radius: 10px 10px 0 0;
-  background: none;
-  color: var(--p-ink-2);
-  font: 700 13px/1 'Overpass', system-ui, sans-serif;
+  flex: 1 0 auto;
+  height: 34px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--g-text-2);
+  font: 700 12.5px/1 var(--g-font);
   letter-spacing: 0;
   white-space: nowrap;
   box-shadow: none;
-  transition: color 160ms ease, background 160ms ease;
+  transition: background 180ms ease, color 180ms ease;
 }
-html body #settings-modal .mm-tab-btn:hover { color: var(--p-ink); background: rgba(255, 255, 255, 0.35); }
-html body #settings-modal .mm-tab-btn.active {
-  color: var(--p-ink);
-  background: var(--p-paper);
-  border-color: var(--p-rule);
-  box-shadow: inset 0 3px 0 var(--p-amber);
-}
+html body #settings-modal .mm-tab-btn:hover { color: var(--g-text); background: rgba(255, 255, 255, 0.05); }
+html body #settings-modal .mm-tab-btn.active { color: var(--g-text); background: var(--g-fill-on); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25); }
 
 /* section titles */
 html body #settings-modal .settings-section-title {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  margin-top: 6px;
-  color: var(--p-ink);
-  font: 900 19px/1.1 'Overpass', system-ui, sans-serif;
+  margin-top: 4px;
+  color: var(--g-text);
+  font: 800 18px/1.15 var(--g-font);
   letter-spacing: -0.01em;
 }
-html body #settings-modal .settings-section-title span {
-  margin: 0;
-  color: var(--p-ink-3);
-  font: 400 13px/1.35 'Overpass', system-ui, sans-serif;
-}
+html body #settings-modal .settings-section-title span { margin: 0; color: var(--g-text-3); font: 400 13px/1.35 var(--g-font); }
 
 /* cards */
 html body #settings-modal .bg-white\/5,
 html body #settings-modal .bg-white\/10,
 html body #settings-modal [class*="bg-slate-9"],
 html body #settings-modal [class*="bg-black\/"] {
-  background: var(--p-card);
-  border: 1px solid var(--p-rule);
-  border-radius: 14px;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 1px 2px rgba(60, 40, 10, 0.06);
+  background: var(--g-fill);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 16px;
+  box-shadow: none;
 }
-html body #settings-modal label.bg-white\/5:hover { background: var(--p-card-hi); border-color: #D6C6AA; }
+html body #settings-modal label.bg-white\/5:hover { background: var(--g-fill-hi); border-color: rgba(255, 255, 255, 0.08); }
 
-/* type: ink on paper, and the pale tints made for dark panels darkened to print colours */
+/* type */
 html body #settings-modal .text-xs { font-size: 14px; line-height: 1.35; }
 html body #settings-modal .text-\[11px\] { font-size: 13px; }
 html body #settings-modal .text-\[10px\] { font-size: 12.5px; line-height: 1.4; }
@@ -194,7 +161,7 @@ html body #settings-modal .text-\[9px\],
 html body #settings-modal .text-\[8px\] { font-size: 11.5px; line-height: 1.4; }
 html body #settings-modal .font-semibold { font-weight: 700; }
 html body #settings-modal [class*="text-white"],
-html body #settings-modal .text-\[\#F0F1ED\] { color: var(--p-ink); }
+html body #settings-modal .text-\[\#F0F1ED\] { color: var(--g-text); }
 html body #settings-modal .text-white\/90,
 html body #settings-modal .text-white\/85,
 html body #settings-modal .text-white\/80,
@@ -202,198 +169,164 @@ html body #settings-modal .text-white\/70,
 html body #settings-modal .text-white\/65,
 html body #settings-modal .text-white\/60,
 html body #settings-modal .text-white\/55,
-html body #settings-modal .text-white\/50 { color: var(--p-ink-2); }
+html body #settings-modal .text-white\/50 { color: var(--g-text-2); }
 html body #settings-modal .text-white\/45,
 html body #settings-modal .text-white\/40,
-html body #settings-modal .text-white\/20 { color: var(--p-ink-3); }
-html body #settings-modal [class*="text-sky-"] { color: #1E5F8A; }
-html body #settings-modal [class*="text-cyan-"] { color: #156E78; }
+html body #settings-modal .text-white\/20 { color: var(--g-text-3); }
+html body #settings-modal [class*="text-sky-"] { color: #9CCBFF; }
+html body #settings-modal [class*="text-cyan-"] { color: #8FE3EE; }
 html body #settings-modal [class*="text-amber-"],
-html body #settings-modal .text-\[\#DCA84E\] { color: var(--p-amber-deep); }
-html body #settings-modal [class*="text-emerald-"] { color: #1E6B4A; }
-html body #settings-modal [class*="text-rose-"] { color: #A3332E; }
-html body #settings-modal .text-slate-950 { color: var(--p-cream); }
-html body #settings-modal > div > div:first-child [class*="text-white"] { color: rgba(246, 235, 210, 0.72); }
-html body #settings-modal [class*="hover\:text-white"]:hover { color: var(--p-ink); }
-html body #settings-modal [class*="hover\:bg-white"]:hover { background-color: rgba(95, 83, 69, 0.08); }
+html body #settings-modal .text-\[\#DCA84E\] { color: var(--g-accent-hi); }
+html body #settings-modal [class*="text-emerald-"] { color: #7EE2B0; }
+html body #settings-modal [class*="text-rose-"] { color: #FF9C9C; }
+html body #settings-modal [class*="hover\:bg-white"]:hover { background-color: var(--g-fill-hi); }
 html body #settings-modal .border-white\/10,
 html body #settings-modal .border-white\/15,
-html body #settings-modal .border-white\/30 { border-color: var(--p-rule); }
+html body #settings-modal .border-white\/30 { border-color: rgba(255, 255, 255, 0.08); }
 
-/* stats read like an instrument */
-html body #settings-modal b[id^="garage-"] {
-  margin-top: 4px;
-  color: var(--p-ink);
-  font: 700 16px/1.1 'Overpass Mono', ui-monospace, monospace;
-  letter-spacing: -0.01em;
-}
+/* stats */
+html body #settings-modal b[id^="garage-"] { margin-top: 4px; color: var(--g-text); font: 700 16px/1.1 var(--g-mono); letter-spacing: -0.01em; }
 
-/* vehicle picker: chosen car gets the green plate */
+/* vehicle picker */
 html body #settings-modal .garage-vehicle-picker { gap: 8px; }
 html body #settings-modal .garage-vehicle-picker .vehicle-btn {
   min-height: 48px;
   padding: 10px 12px;
-  border: 1px solid var(--p-rule);
-  border-radius: 12px;
-  background: var(--p-card);
-  color: var(--p-ink-2);
-  font: 700 13.5px/1.2 'Overpass', system-ui, sans-serif;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.8) inset, 0 1px 2px rgba(60, 40, 10, 0.06);
-  transition: background 160ms ease, color 160ms ease, border-color 160ms ease, transform 160ms var(--p-ease);
+  border: 1px solid transparent;
+  border-radius: 14px;
+  background: var(--g-fill);
+  color: var(--g-text-2);
+  font: 700 13.5px/1.2 var(--g-font);
+  box-shadow: none;
+  transition: background 160ms ease, color 160ms ease, transform 160ms var(--g-ease);
 }
-html body #settings-modal .garage-vehicle-picker .vehicle-btn:hover { background: var(--p-card-hi); color: var(--p-ink); border-color: #D6C6AA; }
+html body #settings-modal .garage-vehicle-picker .vehicle-btn:hover { background: var(--g-fill-hi); color: var(--g-text); border-color: transparent; }
 html body #settings-modal .garage-vehicle-picker .vehicle-btn:active { transform: scale(0.97); }
 html body #settings-modal .garage-vehicle-picker .vehicle-btn.active,
 html body #settings-modal .garage-vehicle-picker .vehicle-btn.active:hover {
-  background: var(--p-plate);
-  border-color: var(--p-plate);
-  color: var(--p-cream);
-  box-shadow: inset 0 -3px 0 var(--p-amber), 0 4px 12px rgba(23, 57, 45, 0.25);
+  background: var(--g-accent);
+  border-color: var(--g-accent);
+  color: var(--g-accent-ink);
+  box-shadow: 0 6px 18px rgba(255, 138, 31, 0.35);
 }
 
-/* weather / radio choices */
+/* weather / radio */
 html body #settings-modal .weather-btn,
 html body #settings-modal .radio-btn {
-  border: 1px solid var(--p-rule);
-  border-radius: 10px;
-  background: var(--p-card-hi);
-  color: var(--p-ink-2);
+  border: 0;
+  border-radius: 999px;
+  background: var(--g-fill);
+  color: var(--g-text-2);
   font-weight: 700;
 }
 html body #settings-modal .weather-btn:hover,
-html body #settings-modal .radio-btn:hover { color: var(--p-ink); border-color: #D6C6AA; }
+html body #settings-modal .radio-btn:hover { background: var(--g-fill-hi); color: var(--g-text); }
 html body #settings-modal .weather-btn.active,
 html body #settings-modal .radio-btn.active {
-  background: var(--p-plate) !important;
-  border: 1px solid var(--p-plate) !important;
-  color: var(--p-cream) !important;
+  background: var(--g-accent) !important;
+  border: 0 !important;
+  color: var(--g-accent-ink) !important;
 }
 
 /* repair */
-html body #btn-repair-vehicle {
-  border: 1px solid #BFD9C8;
-  border-radius: 14px;
-  background: #E6F1E8;
-}
-html body #btn-repair-vehicle:hover { background: #DCEBDF; }
+html body #btn-repair-vehicle { border: 0; border-radius: 16px; background: rgba(126, 226, 176, 0.1); }
+html body #btn-repair-vehicle:hover { background: rgba(126, 226, 176, 0.16); }
 
 /* swatches */
 html body #settings-modal .paint-btn,
 html body #settings-modal .glow-btn[data-glow^="#"] {
   width: 30px;
   height: 30px;
-  border: 3px solid var(--p-card);
-  box-shadow: 0 0 0 1px #CDBDA2, 0 1px 3px rgba(60, 40, 10, 0.2);
-  transition: transform 160ms var(--p-ease);
+  border: 3px solid rgba(22, 22, 25, 0.9);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.25);
+  transition: transform 160ms var(--g-ease);
 }
 html body #settings-modal .paint-btn:hover,
 html body #settings-modal .glow-btn[data-glow^="#"]:hover { transform: scale(1.1); }
-html body #settings-modal .glow-btn[data-glow="none"] { background: rgba(95, 83, 69, 0.12); color: var(--p-ink-2); }
+html body #settings-modal .glow-btn[data-glow="none"] { background: var(--g-fill-hi); color: var(--g-text-2); }
 
 /* switches, sliders, selects, fields */
-html body #settings-modal input[type='checkbox'] {
-  width: 44px;
-  height: 26px;
-  border: 0;
-  background: #D9CCB5;
-}
-html body #settings-modal input[type='checkbox']::after {
-  top: 3px; left: 3px;
-  width: 20px; height: 20px;
-  background: #fff;
-  box-shadow: 0 1px 3px rgba(60, 40, 10, 0.3);
-}
-html body #settings-modal input[type='checkbox']:checked { background: var(--p-plate-2); }
+html body #settings-modal input[type='checkbox'] { width: 46px; height: 28px; border: 0; background: rgba(255, 255, 255, 0.16); }
+html body #settings-modal input[type='checkbox']::after { top: 3px; left: 3px; width: 22px; height: 22px; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+html body #settings-modal input[type='checkbox']:checked { background: var(--g-accent); }
 html body #settings-modal input[type='checkbox']:checked::after { transform: translateX(18px); background: #fff; }
 html body #settings-modal select {
   min-height: 40px;
   padding: 8px 34px 8px 14px;
-  border: 1px solid var(--p-rule);
-  border-radius: 10px;
-  background-color: var(--p-card-hi);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%235F5345' stroke-width='2'%3E%3Cpath d='m6 8 4 4 4-4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
-  color: var(--p-ink);
-  font: 700 14px 'Overpass', system-ui, sans-serif;
+  border: 0;
+  border-radius: 12px;
+  background-color: var(--g-fill-hi);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23ffffff' stroke-opacity='0.7' stroke-width='2'%3E%3Cpath d='m6 8 4 4 4-4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  color: var(--g-text);
+  font: 700 14px var(--g-font);
 }
-html body #settings-modal select option { background: #fff; color: var(--p-ink); }
-html body #settings-modal input[type='range'] { height: 5px; background: #DDD0BA; accent-color: var(--p-plate-2); }
+html body #settings-modal select:hover { background-color: var(--g-fill-on); }
+html body #settings-modal select option { background: #1C1C1F; color: #fff; }
+html body #settings-modal input[type='range'] { height: 5px; background: rgba(255, 255, 255, 0.16); accent-color: var(--g-accent); }
 html body #settings-modal input[type='range']::-webkit-slider-thumb {
   width: 20px; height: 20px;
-  border: 3px solid #fff;
-  background: var(--p-plate-2);
-  box-shadow: 0 1px 4px rgba(60, 40, 10, 0.35);
+  border: 0;
+  background: #fff;
+  box-shadow: 0 0 0 4px rgba(255, 138, 31, 0.45), 0 1px 4px rgba(0, 0, 0, 0.4);
 }
 html body #settings-modal input[type='url'],
-html body #settings-modal input[type='text'] {
-  border: 1px solid var(--p-rule);
-  border-radius: 10px;
-  background: var(--p-card-hi);
-  color: var(--p-ink);
-  font-size: 14px;
-}
-html body #settings-modal input::placeholder { color: var(--p-ink-3); }
+html body #settings-modal input[type='text'] { border: 0; border-radius: 12px; background: var(--g-fill-hi); color: var(--g-text); font-size: 14px; }
+html body #settings-modal input::placeholder { color: var(--g-text-3); }
 html body #settings-modal button:focus-visible,
 html body #settings-modal select:focus-visible,
-html body #settings-modal input:focus-visible { outline: 2px solid var(--p-amber-deep); outline-offset: 2px; box-shadow: none; }
+html body #settings-modal input:focus-visible { outline: 2px solid var(--g-accent); outline-offset: 2px; box-shadow: none; }
 
 /* ------------------------------------------------------------- pause card */
 html body .pause-shell {
-  overflow: hidden;
-  padding-top: 0;
-  border: 0;
-  border-radius: 20px;
-  background: var(--p-grain), var(--p-paper);
-  backdrop-filter: none;
-  box-shadow: 0 28px 70px rgba(20, 12, 4, 0.45), 0 4px 14px rgba(20, 12, 4, 0.2);
-  animation: p-pop-in 300ms var(--p-ease) both;
+  border: 1px solid var(--g-edge);
+  border-radius: 26px;
+  background: var(--g-glass-strong);
+  backdrop-filter: var(--g-blur-strong);
+  -webkit-backdrop-filter: var(--g-blur-strong);
+  box-shadow: var(--g-shadow-big), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  animation: g-pop-in 280ms var(--g-ease) both;
 }
 html body .pause-shell::before { display: none; }
-html body .pause-header {
-  margin: 0 calc(-1 * clamp(20px, 3vw, 28px));
-  padding: 22px clamp(20px, 3vw, 28px) 20px;
-  background: var(--p-plate);
-  box-shadow: inset 0 -3px 0 var(--p-amber);
-}
-html body .pause-kicker { color: var(--p-amber); font: 600 11px/1.2 'Overpass Mono', monospace; letter-spacing: 0.16em; }
-html body .pause-heading { font: 900 36px/1 'Overpass', system-ui, sans-serif; letter-spacing: -0.03em; color: var(--p-cream); }
-html body .pause-badge { border: 1.5px solid rgba(246, 235, 210, 0.35); border-radius: 8px; background: none; color: var(--p-cream); font-family: 'Overpass Mono', monospace; }
-html body #pause-modal .pause-session { padding: 14px 16px; border: 1px solid var(--p-rule); border-radius: 14px; background: var(--p-card); }
-html body .pause-session span { font: 600 10px/1 'Overpass Mono', monospace; letter-spacing: 0.12em; color: var(--p-ink-3); }
-html body .pause-session strong { font-size: 15px; font-weight: 800; color: var(--p-ink); }
+html body .pause-kicker { color: var(--g-accent-hi); font: 700 11px/1.2 var(--g-mono); letter-spacing: 0.16em; }
+html body .pause-heading { font: 800 34px/1.05 var(--g-font); letter-spacing: -0.03em; color: var(--g-text); }
+html body .pause-badge { border: 0; border-radius: 8px; background: var(--g-fill-hi); color: var(--g-text-2); font-family: var(--g-mono); }
+html body #pause-modal .pause-session { padding: 14px 16px; border: 0; border-radius: 16px; background: var(--g-fill); }
+html body .pause-session span { font: 700 10px/1 var(--g-mono); letter-spacing: 0.12em; color: var(--g-text-3); }
+html body .pause-session strong { font-size: 15px; font-weight: 800; color: var(--g-text); }
 html body .pause-btn {
   min-height: 50px;
-  border: 1px solid var(--p-rule);
-  border-radius: 12px;
-  background: var(--p-card);
-  color: var(--p-ink);
-  font: 700 15px/1 'Overpass', system-ui, sans-serif;
-  transition: background 160ms ease, transform 160ms var(--p-ease);
+  border: 0;
+  border-radius: 14px;
+  background: var(--g-fill);
+  color: var(--g-text);
+  font: 700 15px/1 var(--g-font);
+  transition: background 160ms ease, transform 160ms var(--g-ease);
 }
-html body .pause-btn:hover { background: var(--p-card-hi); border-color: #D6C6AA; }
+html body .pause-btn:hover { background: var(--g-fill-hi); border: 0; }
 html body .pause-btn:active { transform: scale(0.985); }
-html body .pause-btn kbd { border: 1px solid var(--p-rule); border-radius: 6px; background: var(--p-paper); color: var(--p-ink-2); font-family: 'Overpass Mono', monospace; }
-html body .pause-btn-primary { background: var(--p-plate); border-color: var(--p-plate); color: var(--p-cream); box-shadow: inset 0 -3px 0 var(--p-amber), 0 8px 20px rgba(23, 57, 45, 0.25); }
-html body .pause-btn-primary:hover { background: var(--p-plate-2); border-color: var(--p-plate-2); }
-html body .pause-btn-primary kbd { background: rgba(246, 235, 210, 0.12); border-color: rgba(246, 235, 210, 0.3); color: var(--p-cream); }
-html body #pause-modal .pause-btn.pause-btn-danger { color: #A3332E; }
-html body #pause-modal .pause-btn.pause-btn-danger:hover { background: #FBEDEA; border-color: #E8C3BC; color: #8A2722; }
+html body .pause-btn kbd { border: 0; border-radius: 6px; background: var(--g-fill-hi); color: var(--g-text-2); font-family: var(--g-mono); }
+html body .pause-btn-primary { background: var(--g-accent); color: var(--g-accent-ink); box-shadow: 0 10px 26px rgba(255, 138, 31, 0.32); }
+html body .pause-btn-primary:hover { background: var(--g-accent-hi); }
+html body .pause-btn-primary kbd { background: rgba(0, 0, 0, 0.18); color: #fff; }
+html body #pause-modal .pause-btn.pause-btn-danger { color: #FF8F87; }
+html body #pause-modal .pause-btn.pause-btn-danger:hover { background: rgba(255, 90, 80, 0.12); color: #FFB0AA; }
 
 /* ------------------------------------------------------------- map dialogs */
 html body #map3d-modal > div,
 html body #worldmap-modal > div {
-  border: 0;
-  border-radius: 20px;
-  background: var(--p-grain), var(--p-paper);
-  color: var(--p-ink);
-  box-shadow: 0 28px 70px rgba(20, 12, 4, 0.45);
-  animation: p-pop-in 300ms var(--p-ease) both;
+  border: 1px solid var(--g-edge);
+  border-radius: 26px;
+  background: var(--g-glass-strong);
+  backdrop-filter: var(--g-blur-strong);
+  -webkit-backdrop-filter: var(--g-blur-strong);
+  color: var(--g-text);
+  box-shadow: var(--g-shadow-big);
+  animation: g-pop-in 280ms var(--g-ease) both;
 }
 html body #map3d-modal > div::before,
 html body #worldmap-modal > div::before { display: none; }
-html body #close-3dmap,
-html body #close-worldmap { color: var(--p-ink-2); background: var(--p-card); border: 1px solid var(--p-rule); border-radius: 999px; }
 
-/* ---------------------------------------------------------- place title */
+/* ======================================================================= PLACE TITLE */
 /* The road you turn onto or the landmark you pass, set over the scene like a film title */
 .place-title {
   position: fixed;
@@ -404,155 +337,35 @@ html body #close-worldmap { color: var(--p-ink-2); background: var(--p-card); bo
   transform: translateX(-50%);
   pointer-events: none;
   text-align: center;
-  color: #F6EBD2;
-  font-family: 'Overpass', system-ui, sans-serif;
-  text-shadow: 0 2px 18px rgba(10, 8, 4, 0.55), 0 1px 2px rgba(10, 8, 4, 0.6);
+  color: #fff;
+  font-family: var(--g-font);
+  text-shadow: 0 2px 18px rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.55);
   opacity: 0;
   visibility: hidden;
   transition: opacity 600ms ease, visibility 0s linear 600ms;
 }
-html body #location-banner > div {
-  background: none;
-  border: 0;
-  border-radius: 0;
-  box-shadow: none;
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
+html body #location-banner > div { background: none; border: 0; border-radius: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
 .place-title.is-on { opacity: 1; visibility: visible; transition: opacity 260ms ease, visibility 0s; }
 .place-title-kicker {
   display: inline-flex;
   align-items: center;
   gap: 9px;
-  color: #FFC24D;
-  font: 700 12px/1 'Overpass Mono', ui-monospace, monospace;
+  color: var(--g-accent-hi);
+  font: 700 12px/1 var(--g-mono);
   letter-spacing: 0.22em;
   text-transform: uppercase;
 }
-.place-title-kicker i {
-  width: 9px; height: 9px;
-  background: #E9A21B;
-  transform: rotate(45deg);
-  box-shadow: 0 0 0 2px rgba(14, 20, 36, 0.5);
-}
-.place-title-name {
-  margin-top: 10px;
-  font-weight: 900;
-  font-size: clamp(30px, 4.4vw, 54px);
-  line-height: 0.98;
-  letter-spacing: -0.025em;
-}
-.place-title-sub {
-  margin-top: 10px;
-  color: rgba(246, 235, 210, 0.86);
-  font: 600 14px/1.3 'Overpass', system-ui, sans-serif;
-}
-.place-title.is-on .place-title-kicker { animation: pt-rise 520ms cubic-bezier(0.22, 1, 0.36, 1) both; }
-.place-title.is-on .place-title-name { animation: pt-name 760ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both; }
-.place-title.is-on .place-title-sub { animation: pt-rise 620ms cubic-bezier(0.22, 1, 0.36, 1) 220ms both; }
+.place-title-kicker i { width: 9px; height: 9px; background: var(--g-accent); transform: rotate(45deg); box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.35); }
+.place-title-name { margin-top: 10px; font-weight: 900; font-size: clamp(30px, 4.4vw, 54px); line-height: 0.98; letter-spacing: -0.025em; }
+.place-title-sub { margin-top: 10px; color: rgba(255, 255, 255, 0.86); font: 600 14px/1.3 var(--g-font); }
+.place-title.is-on .place-title-kicker { animation: pt-rise 520ms var(--g-ease) both; }
+.place-title.is-on .place-title-name { animation: pt-name 760ms var(--g-ease) 60ms both; }
+.place-title.is-on .place-title-sub { animation: pt-rise 620ms var(--g-ease) 220ms both; }
 @keyframes pt-rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes pt-name { from { opacity: 0; letter-spacing: 0.04em; filter: blur(6px); } to { opacity: 1; letter-spacing: -0.025em; filter: none; } }
 body.menu-active .place-title { display: none; }
-@media (max-width: 640px) { .place-title { top: 132px; } .place-title-sub { font-size: 12px; } }
-@media (prefers-reduced-motion: reduce) { .place-title.is-on * { animation: none !important; } }
 
-/* ---------------------------------------------------------------- logbook */
-.places-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  margin-right: 2px;
-  padding: 0 12px 0 0;
-  border: 0;
-  border-right: 1px solid rgba(255, 255, 255, 0.18);
-  background: none;
-  color: #F6EBD2;
-  font: 700 12px/1 'Overpass', system-ui, sans-serif;
-  cursor: pointer;
-}
-.places-chip[hidden] { display: none; }
-.places-chip i { width: 8px; height: 8px; background: #E9A21B; transform: rotate(45deg); }
-.places-chip b { color: #FFC24D; font-weight: 700; }
-.places-chip:hover { color: #fff; }
-.places-chip.is-bump { animation: chip-bump 700ms cubic-bezier(0.22, 1, 0.36, 1); }
-@keyframes chip-bump { 0% { transform: scale(1); } 30% { transform: scale(1.18); } 100% { transform: scale(1); } }
-
-html body #settings-modal .logbook-progress {
-  padding: 16px 18px;
-  border-radius: 14px;
-  background: var(--p-plate);
-  color: var(--p-cream);
-  box-shadow: inset 0 -3px 0 var(--p-amber);
-}
-html body #settings-modal .logbook-progress-line { font: 600 14px/1.3 'Overpass', system-ui, sans-serif; color: rgba(246, 235, 210, 0.8); }
-html body #settings-modal .logbook-progress-line b { color: var(--p-cream); font: 900 30px/1 'Overpass', system-ui, sans-serif; margin-right: 2px; }
-html body #settings-modal .logbook-bar { height: 6px; margin-top: 12px; border-radius: 6px; background: rgba(246, 235, 210, 0.16); overflow: hidden; }
-html body #settings-modal .logbook-bar i { display: block; height: 100%; border-radius: 6px; background: var(--p-amber); transition: width 600ms var(--p-ease); }
-html body #settings-modal .logbook-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  margin: 10px 0 8px;
-  color: var(--p-ink-2);
-  font: 700 11px/1 'Overpass Mono', ui-monospace, monospace;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-html body #settings-modal .logbook-group span { padding: 3px 7px; border-radius: 99px; background: rgba(95, 83, 69, 0.1); letter-spacing: 0; }
-html body #settings-modal .logbook-grid { display: flex; flex-direction: column; gap: 8px; }
-html body #settings-modal .logbook-entry {
-  display: grid;
-  grid-template-columns: 52px 1fr auto;
-  align-items: center;
-  gap: 14px;
-  padding: 10px 12px 10px 10px;
-  border: 1px solid var(--p-rule);
-  border-radius: 14px;
-  background: var(--p-card);
-}
-html body #settings-modal .logbook-entry.is-hidden { background: transparent; border-style: dashed; border-color: #D3C3A6; }
-html body #settings-modal .logbook-text { min-width: 0; }
-html body #settings-modal .logbook-text strong { display: block; color: var(--p-ink); font: 800 15px/1.2 'Overpass', system-ui, sans-serif; }
-html body #settings-modal .logbook-entry.is-hidden .logbook-text strong { color: var(--p-ink-2); }
-html body #settings-modal .logbook-text span { display: block; margin-top: 3px; color: var(--p-ink-3); font: 500 12.5px/1.3 'Overpass', system-ui, sans-serif; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-html body #settings-modal .logbook-mark { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; border: 2px dashed #CDBB9C; }
-html body #settings-modal .logbook-mark i { width: 13px; height: 13px; background: var(--p-amber); transform: rotate(45deg); }
-html body #settings-modal .logbook-stamp {
-  display: grid;
-  place-items: center;
-  align-content: center;
-  width: 52px;
-  height: 52px;
-  border-radius: 50%;
-  border: 2.5px solid var(--p-plate-2);
-  box-shadow: inset 0 0 0 3px var(--p-card), inset 0 0 0 4px rgba(31, 74, 59, 0.6);
-  color: var(--p-plate-2);
-  transform: rotate(-12deg);
-  line-height: 1;
-}
-html body #settings-modal .logbook-stamp span { font: 900 10px/1 'Overpass', system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase; }
-html body #settings-modal .logbook-stamp b { margin-top: 3px; font: 700 9px/1 'Overpass Mono', monospace; }
-html body #settings-modal .logbook-guide {
-  padding: 9px 12px;
-  border: 0;
-  border-radius: 10px;
-  background: var(--p-plate);
-  color: var(--p-cream);
-  font: 700 12.5px/1 'Overpass', system-ui, sans-serif;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background 160ms ease, transform 160ms var(--p-ease);
-}
-html body #settings-modal .logbook-guide:hover { background: var(--p-plate-2); }
-html body #settings-modal .logbook-guide:active { transform: scale(0.96); }
-html body #settings-modal .logbook-guide.is-quiet { background: transparent; color: var(--p-ink-2); box-shadow: inset 0 0 0 1px var(--p-rule); }
-html body #settings-modal .logbook-guide.is-quiet:hover { color: var(--p-ink); background: var(--p-card-hi); }
-html body #settings-modal .logbook-complete { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 14px; background: #E6F1E8; border: 1px solid #BFD9C8; }
-html body #settings-modal .logbook-complete strong { color: #1E6B4A; font: 900 17px/1.1 'Overpass', system-ui, sans-serif; }
-html body #settings-modal .logbook-complete span,
-html body #settings-modal .logbook-empty { color: var(--p-ink-2); font-size: 13.5px; }
-
-/* the stamp that lands on the "New place" title */
+/* the stamp that lands on a "New place" title */
 .place-title-stamp {
   position: absolute;
   top: 2px;
@@ -563,15 +376,16 @@ html body #settings-modal .logbook-empty { color: var(--p-ink-2); font-size: 13.
   width: 86px;
   height: 86px;
   border-radius: 50%;
-  border: 3px solid #E9A21B;
-  box-shadow: inset 0 0 0 4px rgba(0, 0, 0, 0), inset 0 0 0 5.5px rgba(233, 162, 27, 0.7);
-  background: radial-gradient(circle, rgba(14, 20, 36, 0.62) 0%, rgba(14, 20, 36, 0.5) 70%);
-  color: #FFC24D;
+  border: 3px solid var(--g-accent);
+  background: rgba(20, 20, 22, 0.55);
+  backdrop-filter: var(--g-blur);
+  -webkit-backdrop-filter: var(--g-blur);
+  color: var(--g-accent-hi);
   text-shadow: none;
   line-height: 1;
 }
-.place-title-stamp span { font: 900 15px/1 'Overpass', system-ui, sans-serif; letter-spacing: 0.1em; text-transform: uppercase; }
-.place-title-stamp b { margin-top: 5px; font: 700 11px/1 'Overpass Mono', monospace; }
+.place-title-stamp span { font: 900 15px/1 var(--g-font); letter-spacing: 0.1em; text-transform: uppercase; }
+.place-title-stamp b { margin-top: 5px; font: 700 11px/1 var(--g-mono); }
 .place-title.is-new .place-title-stamp { display: grid; }
 .place-title.is-new.is-on .place-title-stamp { animation: stamp-in 520ms cubic-bezier(0.2, 1.4, 0.4, 1) 420ms both; }
 @keyframes stamp-in {
@@ -579,40 +393,316 @@ html body #settings-modal .logbook-empty { color: var(--p-ink-2); font-size: 13.
   60% { opacity: 1; transform: rotate(-11deg) scale(0.92); }
   100% { opacity: 1; transform: rotate(-14deg) scale(1); }
 }
-@media (max-width: 640px) { .place-title-stamp { width: 64px; height: 64px; top: -6px; right: 4px; } .place-title-stamp span { font-size: 11px; } }
+@media (max-width: 640px) {
+  .place-title { top: 132px; }
+  .place-title-sub { font-size: 12px; }
+  .place-title-stamp { width: 64px; height: 64px; top: -6px; right: 4px; }
+  .place-title-stamp span { font-size: 11px; }
+}
+@media (prefers-reduced-motion: reduce) { .place-title.is-on * { animation: none !important; } }
 
-/* ------------------------------------------------------------ speed veil */
+/* ======================================================================= LOGBOOK */
+.places-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin-right: 2px;
+  padding: 0 12px 0 0;
+  border: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.16);
+  background: none;
+  color: var(--g-text);
+  font: 700 12px/1 var(--g-font);
+  cursor: pointer;
+}
+.places-chip[hidden] { display: none; }
+.places-chip i { width: 8px; height: 8px; background: var(--g-accent); transform: rotate(45deg); }
+.places-chip b { color: var(--g-accent-hi); font-weight: 700; }
+.places-chip:hover { color: #fff; }
+.places-chip.is-bump { animation: chip-bump 700ms var(--g-ease); }
+@keyframes chip-bump { 0% { transform: scale(1); } 30% { transform: scale(1.18); } 100% { transform: scale(1); } }
+
+html body #settings-modal .logbook-progress {
+  padding: 18px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, rgba(255, 138, 31, 0.22), rgba(255, 138, 31, 0.06));
+  border: 1px solid rgba(255, 138, 31, 0.25);
+  color: var(--g-text);
+}
+html body #settings-modal .logbook-progress-line { font: 600 14px/1.3 var(--g-font); color: var(--g-text-2); }
+html body #settings-modal .logbook-progress-line b { color: var(--g-text); font: 900 32px/1 var(--g-font); margin-right: 2px; }
+html body #settings-modal .logbook-bar { height: 6px; margin-top: 12px; border-radius: 6px; background: rgba(255, 255, 255, 0.12); overflow: hidden; }
+html body #settings-modal .logbook-bar i { display: block; height: 100%; border-radius: 6px; background: var(--g-accent); transition: width 600ms var(--g-ease); }
+html body #settings-modal .logbook-group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0 8px;
+  color: var(--g-text-3);
+  font: 700 11px/1 var(--g-mono);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+html body #settings-modal .logbook-group span { padding: 3px 7px; border-radius: 99px; background: var(--g-fill-hi); color: var(--g-text-2); letter-spacing: 0; }
+html body #settings-modal .logbook-grid { display: flex; flex-direction: column; gap: 8px; }
+html body #settings-modal .logbook-entry {
+  display: grid;
+  grid-template-columns: 52px 1fr auto;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 12px 10px 10px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--g-fill);
+}
+html body #settings-modal .logbook-entry.is-hidden { background: rgba(255, 255, 255, 0.03); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.07); }
+html body #settings-modal .logbook-text { min-width: 0; }
+html body #settings-modal .logbook-text strong { display: block; color: var(--g-text); font: 800 15px/1.2 var(--g-font); }
+html body #settings-modal .logbook-entry.is-hidden .logbook-text strong { color: var(--g-text-2); }
+html body #settings-modal .logbook-text span { display: block; margin-top: 3px; color: var(--g-text-3); font: 500 12.5px/1.3 var(--g-font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html body #settings-modal .logbook-mark { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: rgba(255, 255, 255, 0.04); border: 1.5px dashed rgba(255, 255, 255, 0.18); }
+html body #settings-modal .logbook-mark i { width: 13px; height: 13px; background: var(--g-accent); transform: rotate(45deg); }
+html body #settings-modal .logbook-stamp {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(255, 138, 31, 0.12);
+  border: 2px solid var(--g-accent);
+  color: var(--g-accent-hi);
+  transform: rotate(-12deg);
+  line-height: 1;
+}
+html body #settings-modal .logbook-stamp span { font: 900 10px/1 var(--g-font); letter-spacing: 0.08em; text-transform: uppercase; }
+html body #settings-modal .logbook-stamp b { margin-top: 3px; font: 700 9px/1 var(--g-mono); }
+html body #settings-modal .logbook-guide {
+  padding: 9px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--g-accent);
+  color: var(--g-accent-ink);
+  font: 700 12.5px/1 var(--g-font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 160ms ease, transform 160ms var(--g-ease);
+}
+html body #settings-modal .logbook-guide:hover { background: var(--g-accent-hi); }
+html body #settings-modal .logbook-guide:active { transform: scale(0.96); }
+html body #settings-modal .logbook-guide.is-quiet { background: var(--g-fill-hi); color: var(--g-text); }
+html body #settings-modal .logbook-guide.is-quiet:hover { background: var(--g-fill-on); }
+html body #settings-modal .logbook-complete { display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; border-radius: 16px; background: rgba(126, 226, 176, 0.1); }
+html body #settings-modal .logbook-complete strong { color: #7EE2B0; font: 900 17px/1.1 var(--g-font); }
+html body #settings-modal .logbook-complete span,
+html body #settings-modal .logbook-empty { color: var(--g-text-2); font-size: 13.5px; }
+
+/* ======================================================================= DRIVING HUD */
+/* every HUD panel is the same frosted glass */
+html body > header .topbar-brand-chip,
+html body > header .topbar-action-btn,
+html body > header .topbar-hex-btn,
+html body #city-nav-hud > div,
+html body #mission-hud > div,
+html body #mission-hud > div:first-child,
+html body #minimap-panel,
+html body #bottom-hud .hud-main,
+html body #bottom-hud #vehicle-bar,
+html body #event-toast,
+html body #touch-controls .touch-pedal,
+html body #btn-exit-photomode {
+  background: var(--g-glass) !important;
+  border: 1px solid var(--g-edge) !important;
+  box-shadow: var(--g-shadow), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  color: var(--g-text);
+  backdrop-filter: var(--g-blur) !important;
+  -webkit-backdrop-filter: var(--g-blur) !important;
+  font-family: var(--g-font);
+}
+
+/* ---- top bar */
+html body > header .topbar-brand-chip,
+html body > header .topbar-action-btn,
+html body > header .topbar-hex-btn { height: 38px; border-radius: 12px; transform: none; clip-path: none; }
+html body > header .topbar-brand-chip { padding: 0 14px; }
+html body > header .topbar-brand-text { color: var(--g-text); font: 800 13px/1 var(--g-font); letter-spacing: 0.01em; }
+html body > header .topbar-brand-text span { color: var(--g-accent-hi); margin-left: 4px; }
+html body > header .topbar-live-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--g-accent); box-shadow: 0 0 0 3px rgba(255, 138, 31, 0.25); animation: none; }
+html body > header .topbar-action-btn { padding: 0 13px; gap: 7px; color: var(--g-text); font: 700 12.5px/1 var(--g-font); letter-spacing: 0; white-space: nowrap; }
+html body > header .topbar-action-btn *,
+html body > header .topbar-hex-btn * { transform: none; }
+html body > header .topbar-action-btn svg,
+html body > header .topbar-hex-btn svg,
+html body > header .topbar-hex-btn { color: var(--g-text); }
+html body > header #icon-audio-on { color: var(--g-accent-hi); }
+html body > header .topbar-action-btn:hover,
+html body > header .topbar-hex-btn:hover { background: var(--g-glass-hover) !important; border-color: var(--g-edge-hi) !important; }
+html body > header .topbar-action-btn:active,
+html body > header .topbar-hex-btn:active { transform: scale(0.96); }
+html body > header .topbar-route-kicker { color: var(--g-text-3); font: 700 9.5px/1 var(--g-mono); letter-spacing: 0.14em; }
+html body > header .topbar-route-name { color: var(--g-text); font: 800 12.5px/1 var(--g-font); white-space: nowrap; }
+
+/* nitro */
+html body > header .a8-nitro-hud { filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.3)); }
+html body > header .a8-nitro-label { color: var(--g-text); font: 700 10px/1 var(--g-mono); letter-spacing: 0.2em; }
+html body > header .a8-nitro-key { color: #141416; background: #fff; border: 0; border-radius: 5px; font: 700 9px/1 var(--g-mono); }
+html body > header .a8-nitro-track {
+  height: 8px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--g-glass) !important;
+  box-shadow: inset 0 0 0 1px var(--g-edge) !important;
+  backdrop-filter: var(--g-blur);
+  transform: none;
+  clip-path: none;
+  overflow: hidden;
+}
+html body > header .a8-nitro-fill { border-radius: 99px; background: linear-gradient(90deg, #FF6A00, var(--g-accent) 55%, #FFC06A) !important; box-shadow: 0 0 12px rgba(255, 138, 31, 0.6) !important; transform: none; clip-path: none; }
+html body > header .a8-nitro-segments span { border-color: rgba(0, 0, 0, 0.25); background: none; }
+
+/* route menu */
+html body > header .route-popover {
+  border: 1px solid var(--g-edge);
+  border-radius: 18px;
+  background: var(--g-glass-strong);
+  backdrop-filter: var(--g-blur-strong);
+  -webkit-backdrop-filter: var(--g-blur-strong);
+  box-shadow: var(--g-shadow-big);
+}
+html body > header .route-strip-label { color: var(--g-text-3); font: 700 10.5px/1 var(--g-mono); letter-spacing: 0.14em; }
+html body > header .route-popover .biome-btn {
+  border: 0;
+  border-radius: 12px;
+  background: var(--g-fill);
+  color: var(--g-text) !important;
+  font: 700 12.5px/1.2 var(--g-font);
+  box-shadow: none;
+}
+html body > header .route-popover .biome-btn:hover { background: var(--g-fill-hi); }
+html body > header .route-popover .biome-btn.active { background: var(--g-accent) !important; color: #fff !important; box-shadow: 0 6px 16px rgba(255, 138, 31, 0.3); }
+
+/* ---- navigation card */
+html body #city-nav-hud > div { border-radius: 20px; padding: 14px; }
+html body #city-nav-icon { background: var(--g-accent); border-radius: 14px; }
+html body #city-nav-dist { color: var(--g-text); font: 800 26px/1 var(--g-font); letter-spacing: -0.02em; }
+html body #city-nav-text { color: var(--g-text); font: 600 13px/1.3 var(--g-font); }
+html body #city-nav-hud .text-white\/60 { color: var(--g-text-2); }
+html body #city-nav-road { color: var(--g-text-2); font-weight: 600; }
+html body #city-nav-total { color: var(--g-text-2); font-family: var(--g-mono); }
+html body #city-nav-pick {
+  border: 0 !important;
+  border-radius: 999px;
+  background: var(--g-accent) !important;
+  color: #fff !important;
+  font: 700 12.5px/1 var(--g-font);
+  padding: 10px 12px;
+  box-shadow: 0 6px 16px rgba(255, 138, 31, 0.3);
+}
+html body #city-nav-pick:hover { background: var(--g-accent-hi) !important; }
+html body #city-nav-clear {
+  border: 0 !important;
+  border-radius: 999px;
+  background: var(--g-fill-hi) !important;
+  color: var(--g-text) !important;
+  font: 700 12.5px/1 var(--g-font);
+  padding: 10px 14px;
+}
+html body #city-nav-clear:hover { background: var(--g-fill-on) !important; }
+
+/* ---- mission / places chip */
+html body #mission-hud > div:first-child,
+html body #mission-hud > div { border-radius: 999px; padding: 9px 16px; }
+html body #mission-hud .text-amber-300 { color: var(--g-accent-hi); }
+html body #mission-hud .text-white\/20 { color: rgba(255, 255, 255, 0.2); }
+html body #btn-mission { color: var(--g-text); font-weight: 700; }
+html body #mission-dist { background: var(--g-accent-soft); color: var(--g-accent-hi); }
+
+/* ---- toast */
+html body #event-toast { border-radius: 999px; padding: 10px 18px; color: var(--g-text); font: 700 13px/1.3 var(--g-font); }
+html body #event-toast-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--g-accent) !important; box-shadow: 0 0 0 3px rgba(255, 138, 31, 0.25); }
+
+/* ---- minimap */
+html body #minimap-panel { border-radius: 20px; padding: 10px; }
+html body #minimap-route-title { color: var(--g-text); font: 700 10px/1 var(--g-mono); letter-spacing: 0.12em; }
+html body #minimap-next-dist { color: var(--g-text-2); font-family: var(--g-mono); }
+html body #minimap-panel > div.relative { border: 0; border-radius: 13px; background: rgba(0, 0, 0, 0.35); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.06); }
+html body #minimap-panel .text-white\/45 { color: var(--g-text-3); }
+html body #minimap-next-landmark { color: var(--g-text); font-weight: 700; }
+html body #minimap-gps { color: var(--g-text-2); }
+html body #minimap-gps:hover { color: var(--g-accent-hi); }
+
+/* ---- instrument cluster */
+html body #bottom-hud .hud-main { border-radius: 24px; }
+html body #bottom-hud .hud-caption { color: var(--g-text-3); font: 700 9.5px/1 var(--g-mono); letter-spacing: 0.12em; }
+html body #bottom-hud .hud-speed-unit { color: var(--g-text-3); font-family: var(--g-mono); }
+html body #hud-speed { color: var(--g-text); font-family: var(--g-font); font-weight: 900; letter-spacing: -0.03em; }
+html body #hud-gear { transition: none; color: #fff !important; background: var(--g-accent); border: 0; border-radius: 6px; font-family: var(--g-mono); font-weight: 700; }
+html body #hud-rpm-val,
+html body #hud-dist { color: var(--g-text); font-family: var(--g-mono); }
+html body #hud-condition,
+html body #hud-chai,
+html body #hud-drift-score { color: var(--g-accent-hi); font-family: var(--g-mono); }
+html body #bottom-hud .hud-rpm-track,
+html body #bottom-hud .hud-cond-track { background: rgba(255, 255, 255, 0.12); border: 0; border-radius: 4px; }
+html body #bottom-hud .hud-rpm-fill { background: #fff !important; border-radius: 4px; box-shadow: none; }
+html body #bottom-hud .hud-cond-fill { background: var(--g-accent) !important; border-radius: 4px; box-shadow: none; }
+html body #bottom-hud .hud-aware-chip { border: 0; background: var(--g-fill); color: var(--g-text-2); font-family: var(--g-mono); }
+html body #bottom-hud .hud-aware-chip b { color: var(--g-text); }
+html body #btn-cruise { border: 0; border-radius: 12px; background: var(--g-fill); box-shadow: none; }
+html body #btn-cruise #cruise-state { color: var(--g-text-2); font-family: var(--g-mono); }
+html body #btn-cruise[aria-pressed="true"] { background: var(--g-accent); }
+html body #btn-cruise[aria-pressed="true"] .hud-caption,
+html body #btn-cruise[aria-pressed="true"] #cruise-state { color: #fff; }
+
+/* ---- vehicle switcher */
+html body #bottom-hud #vehicle-bar { border-radius: 18px; padding: 5px; gap: 2px; height: auto; min-height: 0; flex-wrap: wrap; justify-content: center; overflow: visible; }
+html body #vehicle-bar .vehicle-bar-label { color: var(--g-text-3); font: 700 9.5px/1 var(--g-mono); letter-spacing: 0.14em; padding: 0 8px 0 6px; }
+html body #vehicle-bar .vehicle-btn {
+  border: 0 !important;
+  border-radius: 999px;
+  background: transparent !important;
+  color: var(--g-text-2) !important;
+  font: 700 11.5px/1 var(--g-font);
+  box-shadow: none !important;
+}
+html body #vehicle-bar .vehicle-btn:hover { color: var(--g-text) !important; background: var(--g-fill-hi) !important; }
+html body #vehicle-bar .vehicle-btn.active { background: #fff !important; color: #141416 !important; }
+
+/* ---- touch pedals */
+html body #touch-controls .touch-pedal { border-radius: 18px; color: var(--g-text) !important; font-family: var(--g-mono); }
+html body #touch-controls #touch-gas { background: var(--g-accent) !important; border-color: var(--g-accent) !important; color: #fff !important; }
+
+/* ======================================================================= SPEED VEIL */
 #speed-veil {
   position: fixed;
   inset: 0;
   z-index: 4;
   pointer-events: none;
   opacity: 0;
-  background:
-    radial-gradient(ellipse 75% 70% at 50% 52%, rgba(14, 20, 36, 0) 55%, rgba(14, 20, 36, 0.55) 100%);
+  background: radial-gradient(ellipse 75% 70% at 50% 52%, rgba(0, 0, 0, 0) 55%, rgba(0, 0, 0, 0.5) 100%);
   will-change: opacity;
 }
 #speed-veil.is-nitro {
-  background:
-    radial-gradient(ellipse 72% 66% at 50% 52%, rgba(14, 20, 36, 0) 50%, rgba(255, 140, 40, 0.22) 85%, rgba(14, 20, 36, 0.6) 100%);
+  background: radial-gradient(ellipse 72% 66% at 50% 52%, rgba(0, 0, 0, 0) 50%, rgba(255, 120, 20, 0.22) 85%, rgba(0, 0, 0, 0.55) 100%);
 }
 body.menu-active #speed-veil { opacity: 0 !important; }
 
-/* ------------------------------------------------------------------ phones */
+/* ======================================================================= PHONES */
 @media (max-width: 640px) {
-  html body #settings-modal { align-items: flex-end; padding: 0; background: rgba(28, 18, 8, 0.45); }
+  html body #settings-modal { align-items: flex-end; padding: 0; background: rgba(0, 0, 0, 0.35); }
   html body #settings-modal > div {
     width: 100%;
     max-width: none;
     height: 88vh;
-    padding: 0 18px 24px;
-    border-radius: 20px 20px 0 0;
-    animation-name: p-up-in;
+    padding: 20px 16px 24px;
+    border-radius: 26px 26px 0 0;
+    border-bottom: 0;
+    animation-name: g-up-in;
   }
-  html body #settings-modal > div > div:first-child { margin: 0 -18px; padding: 20px 18px 18px; }
-  html body #settings-modal .mm-tabs { margin: -18px -18px 0; padding: 8px 14px 0; }
-  html body #settings-modal h3 { font-size: 23px; }
+  html body #settings-modal h3 { font-size: 21px; }
   html body #settings-modal .garage-vehicle-picker { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  html body #event-toast { top: 250px; max-width: calc(100vw - 24px); }
+  html body > header .topbar-route-name { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -620,4 +710,200 @@ body.menu-active #speed-veil { opacity: 0 !important; }
   html body .pause-shell,
   html body #map3d-modal > div,
   html body #worldmap-modal > div { animation: none; }
+}
+
+/* ======================================================================= RACING LAYOUT (desktop) */
+/*  top-left: brand + tools     top-centre: turn card        top-right: tools, places chip
+ *  bottom-left: round map      bottom-centre: toasts        bottom-right: floating speedo + nitro
+ *  The vehicle list folds into one chip under the brand and opens on hover or focus. */
+@media (min-width: 701px) {
+  /* turn card: one wide strip across the top centre */
+  html body:not(.touch-ui) #city-nav-hud {
+    top: calc(64px + env(safe-area-inset-top)) !important;
+    left: 50% !important;
+    transform: translateX(-50%);
+  }
+  html body:not(.touch-ui) #city-nav-hud > div {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    column-gap: 16px;
+    align-items: center;
+    width: clamp(380px, 34vw, 470px);
+    padding: 10px 12px 10px 10px;
+    border-radius: 22px;
+  }
+  html body:not(.touch-ui) #city-nav-hud > div > :first-child { grid-column: 1; grid-row: 1; }
+  html body:not(.touch-ui) #city-nav-hud > div > :nth-child(2) { grid-column: 1; grid-row: 2; margin-top: 4px; padding-left: 60px; }
+  html body:not(.touch-ui) #city-nav-hud > div > :nth-child(3) { grid-column: 2; grid-row: 1 / 3; flex-direction: column; margin-top: 0; gap: 6px; }
+  html body:not(.touch-ui) #city-nav-hud #city-nav-dist { font-size: 28px; }
+
+  /* film titles and toasts move clear of the turn card */
+  html body:not(.touch-ui) .place-title { top: 196px; }
+  html body:not(.touch-ui) #event-toast {
+    top: auto !important;
+    bottom: calc(30px + env(safe-area-inset-bottom));
+    left: 50%;
+    transform: translateX(-50%);
+  }
+
+  /* places / jobs chip under the right-hand tools */
+  html body:not(.touch-ui) #mission-hud { top: calc(64px + env(safe-area-inset-top)) !important; }
+
+  /* header: place controls on the left, tools on the right */
+  html body:not(.touch-ui) > header.fixed { display: flex !important; justify-content: space-between; align-items: center; }
+  html body:not(.touch-ui) > header .topbar-wing { display: flex !important; align-items: center; gap: 6px; }
+  html body:not(.touch-ui) > header .topbar-wing > * { grid-column: auto !important; width: auto; flex: 0 0 auto; }
+
+  /* ---- round minimap, bottom-left */
+  html body:not(.touch-ui) #minimap-panel {
+    left: max(22px, env(safe-area-inset-left));
+    right: auto;
+    bottom: max(22px, env(safe-area-inset-bottom));
+    width: 196px !important;
+    padding: 0;
+    border: 0 !important;
+    background: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  html body:not(.touch-ui) #minimap-panel > div.relative {
+    order: 0;
+    width: 196px;
+    height: 196px;
+    border-radius: 50%;
+    background: rgba(18, 18, 20, 0.6);
+    border: 2px solid rgba(255, 255, 255, 0.85);
+    box-shadow: var(--g-shadow), 0 0 0 6px rgba(0, 0, 0, 0.18);
+    backdrop-filter: var(--g-blur);
+    -webkit-backdrop-filter: var(--g-blur);
+  }
+  html body:not(.touch-ui) #minimap-canvas { width: 100%; height: 100%; object-fit: cover; }
+  html body:not(.touch-ui) #minimap-osm-credit { right: 50%; transform: translateX(50%); bottom: 8px; }
+  /* street name and distance read like a caption beneath the dial */
+  html body:not(.touch-ui) #minimap-panel > div:first-child {
+    order: 1;
+    margin: 10px 0 0;
+    padding: 5px 12px;
+    gap: 10px;
+    max-width: 100%;
+    border-radius: 999px;
+    background: var(--g-glass);
+    backdrop-filter: var(--g-blur);
+    -webkit-backdrop-filter: var(--g-blur);
+    box-shadow: inset 0 0 0 1px var(--g-edge);
+  }
+  html body:not(.touch-ui) #minimap-panel > div:nth-child(3) {
+    order: 2;
+    margin-top: 6px;
+    max-width: 100%;
+    text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+  }
+  html body:not(.touch-ui) #minimap-gps { order: 3; text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7); }
+
+  /* ---- floating speedo, bottom-right */
+  html body:not(.touch-ui) #bottom-hud {
+    right: max(26px, env(safe-area-inset-right));
+    bottom: calc(44px + env(safe-area-inset-bottom));
+    max-width: none;
+    transform: none;
+  }
+  /* a soft corner shade so white type reads over bright tarmac or sky */
+  html body:not(.touch-ui) #bottom-hud::before {
+    content: '';
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    width: 560px;
+    height: 340px;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(ellipse 100% 100% at 100% 100%, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.18) 45%, rgba(0, 0, 0, 0) 72%);
+  }
+  html body:not(.touch-ui) #bottom-hud .hud-main {
+    gap: 18px;
+    padding: 0;
+    border: 0 !important;
+    border-radius: 0;
+    background: none !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+    align-items: flex-end;
+  }
+  html body:not(.touch-ui) #bottom-hud .hud-dial {
+    width: 184px;
+    height: 184px;
+    border-radius: 50%;
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    filter: drop-shadow(0 10px 24px rgba(0, 0, 0, 0.35));
+  }
+  html body:not(.touch-ui) #bottom-hud .hud-dial-center #hud-speed { font-size: 52px; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.4); }
+  html body:not(.touch-ui) #bottom-hud .hud-speed-unit { font-size: 9.5px; color: var(--g-text-2); }
+  html body:not(.touch-ui) #hud-gear { margin-top: 7px; padding: 3px 10px; font-size: 12px; }
+
+  /* telemetry as a quiet column of readouts beside the dial */
+  html body:not(.touch-ui) #bottom-hud .hud-telemetry-stack {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 9px;
+    width: 168px;
+    margin-bottom: 14px;
+    padding: 12px 12px 10px;
+    border-radius: 18px;
+    background: var(--g-glass);
+    backdrop-filter: var(--g-blur);
+    -webkit-backdrop-filter: var(--g-blur);
+    box-shadow: var(--g-shadow), inset 0 0 0 1px var(--g-edge);
+  }
+  html body:not(.touch-ui) #bottom-hud .hud-metric:not(.hidden) { display: flex; flex-direction: row; justify-content: space-between; align-items: baseline; gap: 8px; }
+  html body:not(.touch-ui) #bottom-hud .hud-metric > :last-child { font-size: 14px; }
+  html body:not(.touch-ui) #bottom-hud .hud-rpm-row,
+  html body:not(.touch-ui) #bottom-hud .hud-cond-row { display: flex; flex-direction: column; gap: 5px; }
+  html body:not(.touch-ui) #bottom-hud .hud-caption { color: var(--g-text-2); }
+  html body:not(.touch-ui) #bottom-hud .hud-awareness-row { display: none; }
+  html body:not(.touch-ui) #bottom-hud .hud-divider { display: none; }
+  html body:not(.touch-ui) #btn-cruise { display: flex; justify-content: space-between; align-items: center; padding: 7px 10px; }
+
+  /* nitro sits under the speedo instead of the top centre */
+  html body:not(.touch-ui) > header .a8-nitro-hud {
+    position: fixed;
+    right: max(26px, env(safe-area-inset-right));
+    bottom: calc(16px + env(safe-area-inset-bottom));
+    width: 184px;
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: 8px;
+    z-index: 21;
+  }
+  html body:not(.touch-ui) > header .a8-nitro-header { width: auto; padding: 0; gap: 6px; }
+  html body:not(.touch-ui) > header .a8-nitro-label { display: none; }
+  html body:not(.touch-ui) > header .a8-nitro-track { flex: 1; height: 7px; }
+
+  /* ---- vehicle switcher folds to one chip under the brand */
+  html body:not(.touch-ui) #bottom-hud #vehicle-bar {
+    position: fixed;
+    top: calc(64px + env(safe-area-inset-top));
+    left: max(18px, env(safe-area-inset-left));
+    right: auto;
+    bottom: auto;
+    width: auto;
+    max-width: min(560px, calc(50vw - 260px));
+    justify-content: flex-start;
+    border-radius: 18px;
+  }
+  html body:not(.touch-ui) #vehicle-bar:not(:hover):not(:focus-within) .vehicle-btn:not(.active) { display: none; }
+  html body:not(.touch-ui) #vehicle-bar .vehicle-bar-label::after { content: ' ▾'; color: var(--g-text-3); }
+  html body:not(.touch-ui) #vehicle-bar:hover .vehicle-bar-label::after,
+  html body:not(.touch-ui) #vehicle-bar:focus-within .vehicle-bar-label::after { content: ''; }
+}
+
+/* narrow desktop windows: keep the cluster centred on screen (an older rule pushed it off the right edge) */
+@media (max-width: 700px) {
+  html body:not(.touch-ui) #bottom-hud { left: 50%; right: auto; transform: translateX(-50%); }
 }
