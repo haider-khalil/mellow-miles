@@ -28,73 +28,203 @@
       return `https://www.google.com/maps/@${lat.toFixed(6)},${lon.toFixed(6)},150m/data=!3m1!1e3`;
     };
 
-    // ------------------------------------------------------- 3D place boards
+    // ------------------------------------------------- landmark signs (physical)
+    // Each real place gets a double-sided monument sign on the footpath, square to the road so
+    // it reads from both directions: sandstone plinth, a heritage plate with the name in cream,
+    // the road in amber above it, a bronze cap. It is lit by the sun, casts a shadow, glows at
+    // night and is solid. From far away only a small amber diamond marks where a place is.
+    const US = map.region === 'us';
+    const cityWord = US ? 'New York' : 'Lahore';
+    const PLATE = US ? '#15202B' : '#17392D';
+    const SIGN_W = 4.6, SIGN_H = 1.9, SIGN_T = 0.42, PLINTH_H = 0.62;
     const boards = new THREE.Group();
-    boards.name = 'real-place-boards';
+    boards.name = 'real-place-signs';
+    const pins = new THREE.Group();
+    pins.name = 'real-place-pins';
+    boards.add(pins);
     const boardList = [];
-    const poleMat = new THREE.LineBasicMaterial({ color: 0xfbbf24, transparent: true, opacity: 0.7 });
-    network.pois.forEach(poi => {
-      const [x, z] = poi.real || [poi.x, poi.z];
-      const c = document.createElement('canvas');
-      const ctx = c.getContext('2d');
-      ctx.font = 'bold 44px Inter, system-ui, sans-serif';
-      const tw = Math.min(900, ctx.measureText(poi.name).width);
-      c.width = Math.ceil(tw + 110);
-      c.height = 96;
-      ctx.font = 'bold 44px Inter, system-ui, sans-serif';
-      ctx.fillStyle = 'rgba(15,23,42,0.82)';
-      roundRect(ctx, 0, 0, c.width, c.height, 26);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(251,191,36,0.9)';
-      ctx.lineWidth = 4;
-      ctx.stroke();
-      ctx.fillStyle = '#fbbf24';
-      ctx.beginPath();
-      ctx.arc(52, 48, 15, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(poi.name, 84, 50, tw);
-      const tex = new THREE.CanvasTexture(c);
-      tex.colorSpace = THREE.SRGBColorSpace;
-      // Constant on-screen size (like a map label) and drawn over buildings, so places that are
-      // behind the first row of houses still show where they are
-      const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, sizeAttenuation: false, opacity: 0 });
-      const sprite = new THREE.Sprite(mat);
-      const h = 0.042;
-      sprite.scale.set((h * c.width) / c.height, h, 1);
-      sprite.position.set(x, 15, z);
-      sprite.renderOrder = 5;
-      const pole = new THREE.Line(
-        new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x, 0, z), new THREE.Vector3(x, 14, z)]),
-        poleMat
-      );
-      boards.add(sprite, pole);
-      boardList.push({ poi, x, z, sprite, pole });
-    });
-    opts.scene.add(boards);
+    const stoneMat = new THREE.MeshStandardMaterial({ color: 0xcdb595, roughness: 0.93 });
+    const bodyMat = new THREE.MeshStandardMaterial({ color: new THREE.Color(PLATE).multiplyScalar(0.7), roughness: 0.7 });
+    const capMat = new THREE.MeshStandardMaterial({ color: 0x6b4f2a, roughness: 0.45, metalness: 0.6 });
+    const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+    const faceGeo = new THREE.PlaneGeometry(SIGN_W, SIGN_H);
+    const faceMats = [];
+    const pinCanvas = document.createElement('canvas');
+    pinCanvas.width = pinCanvas.height = 64;
+    {
+      const g = pinCanvas.getContext('2d');
+      g.translate(32, 32); g.rotate(Math.PI / 4);
+      g.fillStyle = 'rgba(14,20,36,0.85)'; g.fillRect(-17, -17, 34, 34);
+      g.fillStyle = '#E9A21B'; g.fillRect(-12, -12, 24, 24);
+      g.fillStyle = '#F6EBD2'; g.fillRect(-4, -4, 8, 8);
+    }
+    const pinTex = new THREE.CanvasTexture(pinCanvas);
+    pinTex.colorSpace = THREE.SRGBColorSpace;
+    const pinMat = new THREE.SpriteMaterial({ map: pinTex, transparent: true, depthTest: false, depthWrite: false, sizeAttenuation: false });
 
-    function roundRect(ctx, x, y, w, h, r) {
+    function fitFont(ctx, text, weight, start, min, maxW, family = 'Overpass, system-ui, sans-serif') {
+      for (let size = start; size > min; size -= 4) {
+        ctx.font = `${weight} ${size}px ${family}`;
+        if (ctx.measureText(text).width <= maxW) return size;
+      }
+      ctx.font = `${weight} ${min}px ${family}`;
+      return min;
+    }
+    function splitName(name) {
+      const words = name.split(' ');
+      if (words.length < 2) return [name];
+      let best = 1, bestDiff = Infinity;
+      for (let i = 1; i < words.length; i++) {
+        const diff = Math.abs(words.slice(0, i).join(' ').length - words.slice(i).join(' ').length);
+        if (diff < bestDiff) { bestDiff = diff; best = i; }
+      }
+      return [words.slice(0, best).join(' '), words.slice(best).join(' ')];
+    }
+    function drawSign(c, poi, road) {
+      const ctx = c.getContext('2d');
+      const W = c.width, H = c.height;
+      ctx.fillStyle = PLATE;
+      ctx.fillRect(0, 0, W, H);
+      // a faint sheen from the top-left, like enamel
+      const g = ctx.createLinearGradient(0, 0, W, H);
+      g.addColorStop(0, 'rgba(255,255,255,0.10)');
+      g.addColorStop(0.5, 'rgba(255,255,255,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, W, H);
+      ctx.strokeStyle = 'rgba(246,235,210,0.85)';
+      ctx.lineWidth = 7;
       ctx.beginPath();
-      ctx.moveTo(x + r, y);
-      ctx.arcTo(x + w, y, x + w, y + h, r);
-      ctx.arcTo(x + w, y + h, x, y + h, r);
-      ctx.arcTo(x, y + h, x, y, r);
-      ctx.arcTo(x, y, x + w, y, r);
-      ctx.closePath();
+      ctx.roundRect ? ctx.roundRect(22, 22, W - 44, H - 44, 18) : ctx.rect(22, 22, W - 44, H - 44);
+      ctx.stroke();
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'alphabetic';
+      // road / city line
+      const kicker = (road || cityWord).toUpperCase();
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '6px';
+      fitFont(ctx, kicker, 700, 46, 22, W - 200, '"Overpass Mono", Overpass, monospace');
+      ctx.fillStyle = '#E9A21B';
+      ctx.fillText(kicker, W / 2, 104);
+      if ('letterSpacing' in ctx) ctx.letterSpacing = '0px';
+      ctx.fillStyle = '#E9A21B';
+      ctx.fillRect(W / 2 - 56, 126, 112, 6);
+      // the name, one line if it fits large, else two
+      ctx.fillStyle = '#F6EBD2';
+      const maxW = W - 120;
+      let size = fitFont(ctx, poi.name, 900, 118, 40, maxW);
+      if (size < 84 && poi.name.includes(' ')) {
+        const lines = splitName(poi.name);
+        size = Math.min(...lines.map(l => fitFont(ctx, l, 900, 96, 40, maxW)));
+        ctx.font = `900 ${size}px Overpass, system-ui, sans-serif`;
+        ctx.fillText(lines[0], W / 2, 150 + size * 1.0);
+        ctx.fillText(lines[1], W / 2, 150 + size * 2.02);
+      } else {
+        ctx.font = `900 ${size}px Overpass, system-ui, sans-serif`;
+        ctx.fillText(poi.name, W / 2, 160 + (H - 200) / 2 + size * 0.32);
+      }
     }
 
-    // ------------------------------------------------------ banner + GPS line
+    // footpath spot square to the road on the building's side, clear of any other road
+    function signSpot(poi) {
+      const e = poi.edge;
+      const smp = City.util.interpSample(e, poi.s);
+      const [rx, rz] = poi.real || [poi.x, poi.z];
+      let nx = smp.tz, nz = -smp.tx;
+      if (nx * (rx - smp.x) + nz * (rz - smp.z) < 0) { nx = -nx; nz = -nz; }
+      const hw = e.hw || 5;
+      for (let k = 0; k < 8; k++) {
+        const off = hw + 1.1 + SIGN_W / 2 + k * 1.5;
+        const cx = smp.x + nx * off, cz = smp.z + nz * off;
+        const hit = City.projectToNetwork(network, cx, cz, poi.y || 0, 30, 4);
+        if (!hit || hit.dist > (hit.edge.hw || 5) + SIGN_W / 2 + 0.6) return { x: cx, z: cz, nx, nz };
+      }
+      return null;
+    }
+
+    const prevOwner = network.colliderOwner;
+    network.colliderOwner = null;   // signs are permanent, not part of a streamed tile
+    network.pois.forEach(poi => {
+      const spot = signSpot(poi);
+      const road = poi.edge && poi.edge.name && poi.edge.name !== 'Unnamed Road' ? poi.edge.name : '';
+      const [px, pz] = poi.real || [poi.x, poi.z];
+      let sign = null;
+      if (spot) {
+        const surf = world.surfaceAt ? world.surfaceAt(spot.x, spot.z, (poi.y || 0) + 1) : null;
+        const y = surf && Number.isFinite(surf.y) ? surf.y : (poi.y || 0) + 0.15;
+        const c = document.createElement('canvas');
+        c.width = 1024; c.height = 424;
+        drawSign(c, poi, road);
+        const tex = new THREE.CanvasTexture(c);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = 4;
+        const faceMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5, metalness: 0.05, emissive: 0xffffff, emissiveMap: tex, emissiveIntensity: 0.08 });
+        faceMats.push(faceMat);
+        sign = new THREE.Group();
+        sign.name = 'sign:' + poi.name;
+        sign.position.set(spot.x, y, spot.z);
+        // local +x runs from the road towards the building; the faces look up and down the road
+        sign.rotation.y = Math.atan2(-spot.nz, spot.nx);
+        const part = (mat, sx, sy, sz, py, cast = true) => {
+          const m = new THREE.Mesh(boxGeo, mat);
+          m.scale.set(sx, sy, sz);
+          m.position.y = py;
+          m.castShadow = cast; m.receiveShadow = true;
+          sign.add(m);
+          return m;
+        };
+        part(stoneMat, SIGN_W + 0.5, PLINTH_H, SIGN_T + 0.36, PLINTH_H / 2);
+        part(stoneMat, SIGN_W + 0.7, 0.08, SIGN_T + 0.5, PLINTH_H + 0.04);
+        part(bodyMat, SIGN_W + 0.12, SIGN_H + 0.12, SIGN_T, PLINTH_H + 0.08 + SIGN_H / 2 + 0.06);
+        part(capMat, SIGN_W + 0.3, 0.12, SIGN_T + 0.14, PLINTH_H + 0.08 + SIGN_H + 0.18);
+        [1, -1].forEach(side => {
+          const f = new THREE.Mesh(faceGeo, faceMat);
+          f.position.set(0, PLINTH_H + 0.08 + SIGN_H / 2 + 0.06, side * (SIGN_T / 2 + 0.006));
+          if (side < 0) f.rotation.y = Math.PI;
+          f.receiveShadow = true;
+          sign.add(f);
+        });
+        boards.add(sign);
+        if (City.addBoxCollider) City.addBoxCollider(network, spot.x, spot.z, (SIGN_W + 0.5) / 2, (SIGN_T + 0.36) / 2, sign.rotation.y, y - 0.2, y + PLINTH_H + SIGN_H + 0.4, 'sign');
+      }
+      // far-off marker: a small amber diamond above the place, no text
+      const pin = new THREE.Sprite(pinMat);
+      pin.scale.set(0.02, 0.02, 1);
+      pin.position.set(px, 34, pz);
+      pin.renderOrder = 5;
+      pin.visible = false;
+      pins.add(pin);
+      const faceMat = sign ? faceMats[faceMats.length - 1] : null;
+      boardList.push({ poi, road, x: px, z: pz, sx: spot ? spot.x : poi.x, sz: spot ? spot.z : poi.z, sign, pin, seenAt: -1e9, faceMat, canvas: faceMat ? faceMat.map.image : null });
+    });
+    network.colliderOwner = prevOwner;
+    opts.scene.add(boards);
+
+    // redraw the plates once the road-sign typeface has arrived
+    if (document.fonts && document.fonts.load) {
+      Promise.all([document.fonts.load('900 100px Overpass'), document.fonts.load('700 30px "Overpass Mono"')]).then(() => {
+        boardList.forEach(b => {
+          if (!b.canvas || !b.faceMat) return;
+          drawSign(b.canvas, b.poi, b.road);
+          b.faceMat.map.needsUpdate = true;
+        });
+      }).catch(() => {});
+    }
+
+    function setNight(level) {
+      faceMats.forEach(m => { m.emissiveIntensity = level; });
+    }
+
+    // ------------------------------------------------ on-screen place title
+    // A film-style title over the scene: the road you turn onto, or the landmark you pass
     const banner = document.createElement('div');
     banner.id = 'location-banner';
-    banner.className = 'fixed left-1/2 -translate-x-1/2 top-40 sm:top-32 z-20 pointer-events-none text-center transition-all duration-500 opacity-0 -translate-y-2';
+    banner.className = 'place-title';
+    banner.setAttribute('aria-live', 'polite');
     banner.innerHTML = `
-      <div class="glass-pill rounded-2xl px-5 py-2.5 text-white shadow-xl border border-amber-300/25">
-        <div class="text-[10px] uppercase tracking-[0.2em] text-amber-300/90">Real street · ${map.region === 'us' ? 'New York' : 'Lahore'}</div>
-        <div id="location-banner-road" class="text-xl sm:text-2xl font-semibold tracking-tight leading-tight"></div>
-        <div id="location-banner-near" class="text-xs text-white/70"></div>
-      </div>`;
+      <div class="place-title-kicker"><i></i><span id="location-banner-kicker">Now on</span></div>
+      <div id="location-banner-road" class="place-title-name"></div>
+      <div id="location-banner-near" class="place-title-sub"></div>`;
     document.body.appendChild(banner);
+    const bannerKicker = banner.querySelector('#location-banner-kicker');
     const bannerRoad = banner.querySelector('#location-banner-road');
     const bannerNear = banner.querySelector('#location-banner-near');
     const gpsLink = document.getElementById('minimap-gps');
@@ -105,8 +235,7 @@
     let pendingTime = 0;
     let bannerTime = 0;
     let tick = 0;
-    let lastNear = null;
-    let nearCooldown = 0;
+    let clock = 0;
 
     function nearestPlace(x, z, maxD) {
       let best = null, bd = maxD;
@@ -117,60 +246,71 @@
       });
       return best;
     }
+    const fmt = (v, pos, neg) => `${Math.abs(v).toFixed(4)}° ${v >= 0 ? pos : neg}`;
 
+    function showTitle(kicker, name, sub, seconds) {
+      bannerKicker.textContent = kicker;
+      bannerRoad.textContent = name;
+      bannerNear.textContent = sub;
+      banner.classList.remove('is-on');
+      void banner.offsetWidth;   // restart the entrance
+      banner.classList.add('is-on');
+      bannerTime = seconds;
+    }
     function showBanner(road, x, z) {
-      bannerRoad.textContent = road;
       const near = nearestPlace(x, z, 350);
-      if (near) lastNear = near;
-      nearCooldown = 12;
-      bannerNear.textContent = near ? 'near ' + near.name : map.name;
-      banner.classList.remove('opacity-0', '-translate-y-2');
-      bannerTime = 4.5;
+      showTitle('Now on', road, near ? 'near ' + near.name : map.name, 4.2);
     }
 
     function setEnabled(v) {
       enabled = v;
       boards.visible = v;
       if (gpsLink) gpsLink.classList.toggle('hidden', !v);
-      if (!v) banner.classList.add('opacity-0', '-translate-y-2');
+      if (!v) banner.classList.remove('is-on');
       else lastRoad = '';
     }
 
     function update(dt, player) {
       if (!enabled) return;
-      // Boards fade in within 420 m and stay readable
+      clock += dt;
+      // diamonds only from afar: the sign itself takes over as you come close
       boardList.forEach(b => {
         const d = Math.hypot(b.x - player.x, b.z - player.z);
-        const o = d < 260 ? 1 : d < 340 ? (340 - d) / 80 : 0;
-        b.sprite.material.opacity = o;
-        b.sprite.visible = o > 0.01;
-        b.pole.visible = o > 0.01;
+        const o = d < 110 ? 0 : d < 170 ? (d - 110) / 60 : d < 420 ? 1 : d < 500 ? (500 - d) / 80 : 0;
+        b.pin.visible = o > 0.01;
+        if (b.pin.visible) b.pin.scale.set(0.014 + 0.008 * o, 0.014 + 0.008 * o, 1);
       });
       if (bannerTime > 0) {
         bannerTime -= dt;
-        if (bannerTime <= 0) banner.classList.add('opacity-0', '-translate-y-2');
+        if (bannerTime <= 0) banner.classList.remove('is-on');
       }
-      nearCooldown -= dt;
       tick -= dt;
       if (tick > 0) return;
       tick = 0.25;
+      // passing a landmark: its title takes the stage
+      for (const b of boardList) {
+        if (clock - b.seenAt < 90) continue;
+        if (Math.hypot(b.sx - player.x, b.sz - player.z) < 34) {
+          b.seenAt = clock;
+          const [lat, lon] = latLon(b.x, b.z);
+          showTitle('Now passing', b.poi.name, `${b.road ? b.road + '\u2002·\u2002' : ''}${fmt(lat, 'N', 'S')}\u2003${fmt(lon, 'E', 'W')}`, 5.5);
+          lastRoad = lastRoad || b.road;
+          return;
+        }
+      }
       const hit = City.projectToNetwork(network, player.x, player.z, player.y, 14, 4);
       const road = hit && hit.edge.name && hit.edge.name !== 'Unnamed Road' ? hit.edge.name : '';
       // Announce a road once you have been on it for a moment (not while crossing a junction)
       if (road !== pendingRoad) { pendingRoad = road; pendingTime = 0; }
       else pendingTime += 0.25;
-      if (road && road !== lastRoad && pendingTime >= 1) {
+      if (road && road !== lastRoad && pendingTime >= 1 && bannerTime <= 1) {
         lastRoad = road;
         showBanner(road, player.x, player.z);
-      } else if (lastRoad && nearCooldown <= 0) {
-        // Passing a new landmark on the same road
-        const near = nearestPlace(player.x, player.z, 160);
-        if (near && near !== lastNear) showBanner(lastRoad, player.x, player.z);
       }
       if (gpsLink) {
         const [lat, lon] = latLon(player.x, player.z);
         gpsLink.href = googleMapsUrl(player.x, player.z);
-        const t = `${lat.toFixed(4)}° N, ${lon.toFixed(4)}° E`;
+        const t = `${fmt(lat, 'N', 'S')}, ${fmt(lon, 'E', 'W')}`;
         if (gpsLink.__t !== t) { gpsLink.__t = t; gpsLink.querySelector('span').textContent = t; }
       }
     }
@@ -294,7 +434,7 @@
         if (x < -50 || y < -50 || x > W + 50 || y > H + 50) return;
         const size = l.cls >= 3 ? 13 : 11;
         if (s < 0.25 && l.cls < 3) return;
-        ctx.font = `600 ${size}px Inter, system-ui, sans-serif`;
+        ctx.font = `600 ${size}px Overpass, system-ui, sans-serif`;
         const tw = ctx.measureText(l.name).width;
         const box = { x0: x - tw / 2 - 4, x1: x + tw / 2 + 4, y0: y - tw / 2 - 4, y1: y + tw / 2 + 4 };
         if (placed.some(b => b.x0 < box.x1 && b.x1 > box.x0 && b.y0 < box.y1 && b.y1 > box.y0)) return;
@@ -327,7 +467,7 @@
         ctx.lineWidth = 2;
         ctx.stroke();
         if (s >= 0.35 || dest) {
-          ctx.font = '600 11px Inter, system-ui, sans-serif';
+          ctx.font = '600 11px Overpass, system-ui, sans-serif';
           ctx.lineWidth = 3;
           ctx.strokeStyle = 'rgba(255,255,255,0.95)';
           ctx.strokeText(p.name, x + 9, y);
@@ -366,19 +506,19 @@
       ctx.restore();
       // north arrow + scale bar + attribution
       ctx.fillStyle = 'rgba(15,23,42,0.75)';
-      ctx.font = 'bold 12px Inter, system-ui, sans-serif';
+      ctx.font = 'bold 12px Overpass, system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('N ▲', W - 24, 18);
       const barM = s > 1 ? 50 : s > 0.4 ? 100 : 250;
       ctx.fillRect(W - 12 - barM * s, H - 26, barM * s, 3);
       ctx.textAlign = 'right';
-      ctx.font = '11px Inter, system-ui, sans-serif';
+      ctx.font = '11px Overpass, system-ui, sans-serif';
       ctx.fillText(barM + ' m', W - 12, H - 32);
       ctx.textAlign = 'right';
       ctx.fillText('Map data © OpenStreetMap contributors', W - 8, H - 8);
     }
 
-    return { update, setEnabled, drawMap, latLon, googleMapsUrl, nearestPlace, boards, mapName: map.name };
+    return { update, setEnabled, setNight, drawMap, latLon, googleMapsUrl, nearestPlace, boards, pins, mapName: map.name };
   }
 
   City.createRealWorld = createRealWorld;

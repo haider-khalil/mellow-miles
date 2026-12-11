@@ -340,7 +340,7 @@
       do { ctx.font = `${weight} ${s}px ${family}`; s -= 2; } while (ctx.measureText(text).width > maxW && s > 10);
     };
     const URDU_FONT = '"Noto Nastaliq Urdu", "Jameel Noori Nastaleeq", "Segoe UI", Tahoma, Arial, sans-serif';
-    const LATIN_FONT = '"Inter", "Arial Black", Arial, sans-serif';
+    const LATIN_FONT = '"Overpass", "Arial Black", Arial, sans-serif';
     for (let i = 0; i < SIGN_ATLAS_COLS * SIGN_ATLAS_ROWS; i++) {
       const x = (i % SIGN_ATLAS_COLS) * cw, y = Math.floor(i / SIGN_ATLAS_COLS) * ch;
       ctx.save();
@@ -430,7 +430,7 @@
   function drawBillboardAtlas(ctx, w, h) {
     const cw = w / SIGN_ATLAS_COLS, ch = h / SIGN_ATLAS_ROWS;
     const R = rng(777);
-    const FONT = '"Inter", "Arial Black", Arial, sans-serif';
+    const FONT = '"Overpass", "Arial Black", Arial, sans-serif';
     const fit = (text, maxW, size, weight) => {
       let s = size;
       do { ctx.font = `${weight} ${s}px ${FONT}`; s -= 2; } while (ctx.measureText(text).width > maxW && s > 10);

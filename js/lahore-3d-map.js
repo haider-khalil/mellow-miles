@@ -217,7 +217,7 @@
 
     // ------------------------------------------------------------------ labels
     function makeLabel(text, color) {
-      const pad = 12, font = '600 26px Inter, system-ui, sans-serif';
+      const pad = 12, font = '600 26px Overpass, system-ui, sans-serif';
       const probe = document.createElement('canvas').getContext('2d');
       probe.font = font;
       const w = Math.ceil(probe.measureText(text).width) + pad * 2;

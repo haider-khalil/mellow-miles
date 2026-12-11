@@ -4,26 +4,26 @@
  */
 :root {
   color-scheme: dark;
-  --mm-night: #101820;
-  --mm-graphite: #1c252d;
-  --mm-panel: rgba(25, 34, 41, 0.96);
-  --mm-panel-soft: rgba(28, 37, 45, 0.88);
-  --mm-ivory: #f2f0e9;
-  --mm-silver: #a5adb3;
-  --mm-muted: #77838b;
-  --mm-gold: #c59a56;
-  --mm-gold-soft: rgba(197, 154, 86, 0.14);
+  --mm-night: #0E1424;
+  --mm-graphite: #1A2236;
+  --mm-panel: rgba(14, 20, 36, 0.9);
+  --mm-panel-soft: rgba(24, 31, 50, 0.86);
+  --mm-ivory: #F5F1E8;
+  --mm-silver: #AEB8CC;
+  --mm-muted: #7D89A3;
+  --mm-gold: #FFB238;
+  --mm-gold-soft: rgba(255,178,56, 0.14);
   --mm-green: #8eaa98;
   --mm-red: #d65b50;
-  --mm-line: rgba(220, 226, 228, 0.13);
-  --mm-line-strong: rgba(220, 226, 228, 0.24);
+  --mm-line: rgba(199, 208, 226, 0.12);
+  --mm-line-strong: rgba(199, 208, 226, 0.24);
   --mm-radius: 12px;
   --mm-radius-lg: 18px;
   --mm-space: 8px;
   --mm-ease: cubic-bezier(0.2, 0.75, 0.25, 1);
-  --mm-display: 'Bricolage Grotesque', 'Inter', sans-serif;
-  --mm-body: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  --mm-mono: 'JetBrains Mono', Consolas, monospace;
+  --mm-display: 'Overpass', system-ui, sans-serif;
+  --mm-body: 'Overpass', system-ui, -apple-system, sans-serif;
+  --mm-mono: 'Overpass Mono', ui-monospace, Consolas, monospace;
 }
 
 html,
@@ -176,7 +176,7 @@ body #mm-board .bg-white\/5 {
 
 body #settings-modal label.bg-white\/5:hover {
   background: rgba(242, 240, 233, 0.065);
-  border-color: rgba(197, 154, 86, 0.38);
+  border-color: rgba(255,178,56, 0.38);
 }
 
 body #settings-modal .text-white { color: var(--mm-ivory); }
@@ -284,7 +284,7 @@ body #city-nav-list > button::before {
 
 body #city-nav-list > button:hover {
   background: var(--mm-gold-soft);
-  border-color: rgba(197, 154, 86, 0.42);
+  border-color: rgba(255,178,56, 0.42);
 }
 
 body #city-nav-list > button:hover::before { opacity: 1; }
@@ -425,7 +425,7 @@ body > header #route-pills-bar .biome-btn.active,
 body > header #route-pills-bar .biome-btn.active:hover {
   color: var(--mm-ivory);
   background: var(--mm-gold-soft);
-  border-color: rgba(197, 154, 86, 0.42);
+  border-color: rgba(255,178,56, 0.42);
   box-shadow: inset 0 -2px 0 var(--mm-gold);
 }
 body > header #btn-worldmap,
@@ -487,7 +487,7 @@ body #vehicle-bar { gap: 3px; padding: 4px; border-radius: 10px; background: rgb
 body #vehicle-bar .vehicle-btn { min-height: 36px; padding-inline: 11px; color: var(--mm-silver); background: transparent; border: 1px solid transparent; border-radius: 6px; font-size: 10px; transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease; }
 body #vehicle-bar .vehicle-btn:hover { color: var(--mm-ivory); background: rgba(242, 240, 233, 0.055); border-color: var(--mm-line); transform: none; }
 body #vehicle-bar .vehicle-btn.active,
-body #vehicle-bar .vehicle-btn.active:hover { color: var(--mm-ivory); background: var(--mm-gold-soft); border-color: rgba(197, 154, 86, 0.42); box-shadow: inset 0 -2px 0 var(--mm-gold); }
+body #vehicle-bar .vehicle-btn.active:hover { color: var(--mm-ivory); background: var(--mm-gold-soft); border-color: rgba(255,178,56, 0.42); box-shadow: inset 0 -2px 0 var(--mm-gold); }
 body #bottom-hud > div:last-child { padding: 6px 12px; color: var(--mm-silver); background: rgba(16, 24, 32, 0.82); border: 1px solid var(--mm-line); border-radius: 7px; font-size: 9px; }
 body #bottom-hud > div:last-child strong { color: var(--mm-ivory); }
 
@@ -631,10 +631,10 @@ body kbd {
 
 
 /* Scroll and motion */
-body * { scrollbar-width: thin; scrollbar-color: rgba(197, 154, 86, 0.4) transparent; }
+body * { scrollbar-width: thin; scrollbar-color: rgba(255,178,56, 0.4) transparent; }
 body *::-webkit-scrollbar { width: 7px; height: 7px; }
 body *::-webkit-scrollbar-track { background: transparent; }
-body *::-webkit-scrollbar-thumb { background: rgba(197, 154, 86, 0.3); border: 2px solid transparent; border-radius: 8px; background-clip: padding-box; }
+body *::-webkit-scrollbar-thumb { background: rgba(255,178,56, 0.3); border: 2px solid transparent; border-radius: 8px; background-clip: padding-box; }
 body #route-pills-bar { scrollbar-width: none; }
 body #route-pills-bar::-webkit-scrollbar { display: none; }
 
@@ -801,7 +801,7 @@ body #city-nav-icon {
   height: 42px;
   color: var(--mm-gold);
   background: var(--mm-gold-soft);
-  border: 1px solid rgba(197, 154, 86, 0.24);
+  border: 1px solid rgba(255,178,56, 0.24);
   border-radius: 8px;
 }
 
@@ -1782,11 +1782,6 @@ body .mm-tab-btn {
   font-size: 12px;
 }
 
-body #settings-modal .text-white\/55,
-body #settings-modal .text-white\/60 {
-  color: #cbd5e1 !important;
-}
-
 body #city-nav-text {
   color: #e2e8f0;
   font-size: 12px;
@@ -1810,16 +1805,16 @@ body #city-nav-text {
   --mm-ivory: #f0f1ed;
   --mm-silver: #8c969f;
   --mm-muted: #a4adb4;
-  --mm-gold: #dca84e;
-  --mm-gold-soft: rgba(220, 168, 78, 0.14);
-  --mm-green: #dca84e;
+  --mm-gold: #FFB238;
+  --mm-gold-soft: rgba(255,178,56, 0.14);
+  --mm-green: #FFB238;
   --ux-surface: rgba(17, 20, 24, 0.96);
   --ux-surface-strong: rgba(17, 20, 24, 0.985);
   --ux-border: rgba(140, 150, 159, 0.24);
-  --ux-border-hi: rgba(220, 168, 78, 0.62);
-  --ux-mint: #dca84e;
+  --ux-border-hi: rgba(255,178,56, 0.62);
+  --ux-mint: #FFB238;
   --ux-sky: #8c969f;
-  --ux-amber: #dca84e;
+  --ux-amber: #FFB238;
   --ux-rose: #d65b50;
 }
 
@@ -1890,8 +1885,8 @@ body .radio-btn.active {
 
 body > header .topbar-action-accent {
   color: var(--mm-ivory);
-  background: rgba(220, 168, 78, 0.13);
-  border-color: rgba(220, 168, 78, 0.46);
+  background: rgba(255,178,56, 0.13);
+  border-color: rgba(255,178,56, 0.46);
 }
 
 body > header .a8-nitro-label,
@@ -1910,7 +1905,7 @@ body > header .a8-nitro-fill {
 body .hud-dial-gear {
   color: var(--mm-gold);
   background: var(--mm-gold-soft);
-  border-color: rgba(220, 168, 78, 0.38);
+  border-color: rgba(255,178,56, 0.38);
 }
 
 body .hud-main,
@@ -1960,7 +1955,7 @@ body select:focus-visible,
 body input:focus-visible,
 body .mm-tab-btn:focus-visible {
   outline-color: var(--mm-gold) !important;
-  box-shadow: 0 0 0 4px rgba(220, 168, 78, 0.2);
+  box-shadow: 0 0 0 4px rgba(255,178,56, 0.2);
 }
 
 body #pause-modal {

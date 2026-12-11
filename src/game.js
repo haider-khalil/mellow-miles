@@ -2149,14 +2149,14 @@
       ctx.strokeRect(6, 6, 500, 116);
 
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 34px Inter, sans-serif';
+      ctx.font = 'bold 34px Overpass, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(topText, 256, bottomText ? 44 : 64);
 
       if (bottomText) {
         ctx.fillStyle = accentHex;
-        ctx.font = '600 22px Inter, sans-serif';
+        ctx.font = '600 22px Overpass, sans-serif';
         ctx.fillText(bottomText, 256, 88);
       }
       const tex = new THREE.CanvasTexture(c);
@@ -3149,6 +3149,7 @@
       if (cityWorld !== materialsWorld) return null;
       cityMaterials = materials;
       cityMaterials.setWeather(currentWeatherKey, renderer.toneMappingExposure);
+      if (realWorld && realWorld.setNight) realWorld.setNight(currentWeatherKey === 'night' ? 0.7 : currentWeatherKey === 'golden' ? 0.14 : 0.08);
       materials.prepare();
       return materials;
     }
@@ -3965,7 +3966,13 @@
       const speedNorm = Math.min(Math.abs(forwardSpeed) / 28, 1.0);
       const maxSteerAngle = THREE.MathUtils.lerp(0.58, 0.14, speedNorm);
       const targetSteerAngle = steerInput * maxSteerAngle;
-      state.steerAngle = THREE.MathUtils.lerp(state.steerAngle, targetSteerAngle, Math.min(1, dt * 10));
+      // Keys turn the wheel at a hand's pace (quicker back to centre), so a tap is a small
+      // correction and a hold sweeps into the turn, instead of the wheel snapping to full lock
+      const returning = Math.abs(targetSteerAngle) < Math.abs(state.steerAngle) - 1e-4
+        || Math.sign(targetSteerAngle) !== Math.sign(state.steerAngle);
+      const steerRate = (returning ? 4.4 : 2.7) * THREE.MathUtils.lerp(1, 0.6, speedNorm);
+      const steerStep = THREE.MathUtils.clamp(targetSteerAngle - state.steerAngle, -steerRate * dt, steerRate * dt);
+      state.steerAngle += steerStep;
 
       const dirSign = forwardSpeed >= -0.1 ? 1 : -1;
       const handling = veh.turnSpeed / 2.35;   // per-vehicle agility (trucks and rickshaws turn wider)
@@ -4311,6 +4318,44 @@
     const currentCamLook = new THREE.Vector3(0, 1, -10);
 
     // Frame-rate independent exponential smoothing helper
+    // Chase camera feel: lags under acceleration, closes in under braking, looks into corners,
+    // banks a little, shakes gently at speed, and pulls in or rises instead of sitting in a tree
+    const calmMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    const camFeel = { boom: 1, rise: 0, roll: 0, lookSide: 0, surge: 0, prevSpeed: 0, shakeT: 0 };
+    const camProbe = new THREE.Vector3();
+    const speedVeil = document.getElementById('speed-veil');
+    function cameraBlockedAt(x, y, z) {
+      const net = cityWorld && cityWorld.network;
+      if (!net || !net.colliders) return false;
+      const list = net.colliders.query(x, z);
+      for (let k = 0; k < list.length; k++) {
+        const c = list[k];
+        if (c.type === 'circle') {
+          if (c.tag === 'tree') {
+            // the collider is the trunk; the crown is ~3 m wide from 2 m up to ~8 m
+            if (y > 1.6 && y < 8.5 && Math.hypot(x - c.x, z - c.z) < 3.0) return true;
+          } else if (c.r >= 0.3 && y >= c.y0 - 0.2 && y <= c.y1 + 0.3 && Math.hypot(x - c.x, z - c.z) < c.r + 0.35) return true;   // thin poles just flick past
+        } else if (c.type === 'box') {
+          if (y < c.y0 - 0.2 || y > c.y1 + 0.3) continue;
+          const lx = (x - c.cx) * c.c - (z - c.cz) * c.s;
+          const lz = (x - c.cx) * c.s + (z - c.cz) * c.c;
+          if (Math.abs(lx) < c.hx + 0.35 && Math.abs(lz) < c.hz + 0.35) return true;
+        }
+      }
+      return false;
+    }
+    // Fraction of the boom (car -> camera) that is clear, sampled outwards from the car
+    function clearBoom(ax, ay, az, bx, by, bz) {
+      const steps = [0.3, 0.45, 0.6, 0.72, 0.84, 0.94, 1];
+      let ok = 1;
+      for (let i = 0; i < steps.length; i++) {
+        const t = steps[i];
+        camProbe.set(ax + (bx - ax) * t, ay + (by - ay) * t, az + (bz - az) * t);
+        if (cameraBlockedAt(camProbe.x, camProbe.y, camProbe.z)) return i === 0 ? 0.3 : steps[i - 1];
+      }
+      return ok;
+    }
+
     function dampFactor(lambda, dt) {
       return 1 - Math.exp(-lambda * dt);
     }
@@ -4319,12 +4364,13 @@
       const veh = VEHICLES[currentVehicleKey] || VEHICLES.coupe;
 
       const nitroFovBonus = state.isNitroActive ? 7.5 : 0;
-      const targetFov = 58 + Math.min(Math.abs(state.speed) * 0.24, 14) + nitroFovBonus;
+      const targetFov = 58 + Math.min(Math.abs(state.speed) * 0.27, 16) + nitroFovBonus;
       if (Math.abs(camera.fov - targetFov) > 0.05) {
         camera.fov = THREE.MathUtils.lerp(camera.fov, targetFov, dampFactor(6.5, dt));
         camera.updateProjectionMatrix();
       }
 
+      if (cameraModeIndex !== 0 && camFeel.veil && speedVeil) { camFeel.veil = 0; speedVeil.style.opacity = 0; }
       if (cameraModeIndex === 0) {
         cockpitGroup.visible = false;
         cabinMeshes.forEach(m => { m.visible = true; });
@@ -4332,29 +4378,68 @@
           ? Math.atan2(-state.vx, -state.vz)
           : state.yaw;
         const blendYaw = state.yaw + Math.atan2(Math.sin(velYaw - state.yaw), Math.cos(velYaw - state.yaw)) * 0.35;
-        const dist = veh.camDist + Math.min(Math.abs(state.speed) * 0.032, 1.4);
-        const height = veh.camHeight + Math.min(Math.abs(state.speed) * 0.01, 0.5);
+        const spd = Math.abs(state.speed);
+        const topSpeed = Math.max(20, veh.maxSpeed || 40);
+        // longitudinal g: the camera falls back as the car pulls away and closes in under braking
+        const accel = dt > 0 ? (state.speed - camFeel.prevSpeed) / dt : 0;
+        camFeel.prevSpeed = state.speed;
+        camFeel.surge = THREE.MathUtils.lerp(camFeel.surge, THREE.MathUtils.clamp(accel / 10, -1, 1), dampFactor(3.2, dt));
+        // look into the corner and bank with it
+        const turn = state.yawRate * Math.min(1, spd / 18);
+        camFeel.lookSide = THREE.MathUtils.lerp(camFeel.lookSide, THREE.MathUtils.clamp(turn * 5.5, -3.2, 3.2), dampFactor(3.5, dt));
+        camFeel.roll = THREE.MathUtils.lerp(camFeel.roll, calmMotion ? 0 : THREE.MathUtils.clamp(state.yawRate * spd * 0.0022, -0.04, 0.04), dampFactor(4, dt));
+
+        const dist = (veh.camDist + Math.min(spd * 0.034, 1.6) + camFeel.surge * 0.7) * camFeel.boom;
+        const height = veh.camHeight + Math.min(spd * 0.01, 0.5) - camFeel.surge * 0.12 + camFeel.rise;
         const desiredPos = new THREE.Vector3(
           state.x + Math.sin(blendYaw) * dist,
           state.y + height - state.pitch * 2.2,
           state.z + Math.cos(blendYaw) * dist
         );
+        const rightX = Math.cos(state.yaw), rightZ = -Math.sin(state.yaw);
         const desiredLook = new THREE.Vector3(
-          state.x - Math.sin(state.yaw) * 14,
+          state.x - Math.sin(state.yaw) * 14 - rightX * camFeel.lookSide,
           state.y + 1.3 + state.pitch * 6,
-          state.z - Math.cos(state.yaw) * 14
+          state.z - Math.cos(state.yaw) * 14 - rightZ * camFeel.lookSide
         );
         if (state.camSnap) {
           // Teleport (spawn / reset): jump straight behind the car instead of sweeping across the map
           state.camSnap = false;
+          camFeel.boom = 1; camFeel.rise = 0; camFeel.surge = 0; camFeel.lookSide = 0; camFeel.roll = 0;
           currentCamPos.copy(desiredPos);
           currentCamLook.copy(desiredLook);
         } else {
           currentCamPos.lerp(desiredPos, dampFactor(11.5, dt));
           currentCamLook.lerp(desiredLook, dampFactor(14.5, dt));
         }
+        // keep trees and walls out of the lens: shorten the boom quickly, lift a little, relax slowly
+        if (isCityMode()) {
+          const clear = clearBoom(state.x, state.y + 1.4, state.z, currentCamPos.x, currentCamPos.y, currentCamPos.z);
+          const want = clear < 1 ? Math.max(0.45, clear * camFeel.boom - 0.05) : 1;
+          camFeel.boom = THREE.MathUtils.lerp(camFeel.boom, want, dampFactor(want < camFeel.boom ? 14 : 2.2, dt));
+          camFeel.rise = THREE.MathUtils.lerp(camFeel.rise, clear < 1 ? 1.1 : 0, dampFactor(clear < 1 ? 8 : 1.5, dt));
+        } else {
+          camFeel.boom = 1; camFeel.rise = 0;
+        }
         camera.position.copy(currentCamPos);
+        // a soft road rumble that grows near top speed and with nitro
+        if (!calmMotion) {
+          camFeel.shakeT += dt;
+          const k = Math.max(0, spd / topSpeed - 0.55) * 1.6 + (state.isNitroActive ? 0.35 : 0) + (state.isOffRoad && spd > 4 ? 0.3 : 0);
+          if (k > 0) {
+            const t = camFeel.shakeT;
+            const a = Math.min(k, 1) * 0.035;
+            camera.position.x += (Math.sin(t * 31.7) + Math.sin(t * 17.3 + 1.3) * 0.6) * a;
+            camera.position.y += (Math.sin(t * 27.1 + 0.7) + Math.sin(t * 13.9) * 0.5) * a * 0.8;
+          }
+        }
         camera.lookAt(currentCamLook);
+        if (camFeel.roll) camera.rotateZ(camFeel.roll);
+        if (speedVeil) {
+          const v = Math.round(Math.min(1, Math.max(0, spd / topSpeed - 0.35) * 1.7 + (state.isNitroActive ? 0.4 : 0)) * 50) / 50;
+          if (v !== camFeel.veil) { camFeel.veil = v; speedVeil.style.opacity = v; }
+          if (state.isNitroActive !== camFeel.veilNitro) { camFeel.veilNitro = state.isNitroActive; speedVeil.classList.toggle('is-nitro', state.isNitroActive); }
+        }
 
       } else if (cameraModeIndex === 1) {
         cockpitGroup.visible = true;
@@ -5243,6 +5328,7 @@
       if (renderFx) {
         renderFx.setWeather(weatherKey, w);
         if (cityMaterials) cityMaterials.setWeather(weatherKey, renderer.toneMappingExposure);
+        if (realWorld && realWorld.setNight) realWorld.setNight(weatherKey === 'night' ? 0.7 : weatherKey === 'golden' ? 0.14 : weatherKey === 'rain' || weatherKey === 'mist' ? 0.22 : 0.08);
       } else {
         updateSkyGradient(w.skyTop, w.skyBottom);
         scene.fog.color.setHex(w.fogColor);
@@ -5575,7 +5661,7 @@
         });
       }
       document.body.classList.add('attract-on');
-      if (realWorld.boards) realWorld.boards.visible = false;   // the caption names the place; no floating tags
+      if (realWorld.pins) realWorld.pins.visible = false;   // the caption names the place; no map diamonds
       cityInitialTraffic = true;   // seed traffic around the first landmark
       attract.start();
     }
@@ -5584,7 +5670,7 @@
       attract.setFade(true);
       attract.stop();
       document.body.classList.remove('attract-on');
-      if (realWorld && realWorld.boards) realWorld.boards.visible = true;
+      if (realWorld && realWorld.pins) realWorld.pins.visible = true;
       cityInitialTraffic = true;   // traffic comes back to the car
       state.camSnap = true;
       // let the streets around the car build behind the fade, then descend to the car
