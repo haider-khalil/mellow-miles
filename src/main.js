@@ -21,5 +21,6 @@ import './vehicle-models.js';
 import './traffic-models.js';
 import './city-materials.js';
 import './attract-mode.js';
+import './logbook.js';
 import './game.js';
 import './ui-manager.js';

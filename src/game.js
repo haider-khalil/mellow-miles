@@ -2969,6 +2969,7 @@
     // =========================================================================
     let cityWorld = null;
     let realWorld = null;   // real-street layer: place boards, location banner, GPS, street map
+    let logbook = null;     // places stamped by driving past their signs (saved per city)
     let cityTraffic = null;
     let cityNav = null;
     let cityMissions = null;
@@ -3087,7 +3088,23 @@
           requestPicker: () => openCityPicker()
         });
         if (cityWorld.map && MellowCity.createRealWorld) {
-          realWorld = MellowCity.createRealWorld(cityWorld, { THREE, scene });
+          realWorld = MellowCity.createRealWorld(cityWorld, {
+            THREE,
+            scene,
+            onPass: (poi, road) => (logbook ? logbook.stamp(poi.name, road) : null)
+          });
+          if (logbook) logbook.dispose();
+          logbook = window.MellowLogbook ? window.MellowLogbook.create({
+            mapId: cityWorld.map.name || currentBiomeKey,
+            city: cityWorld.map.region === 'us' ? 'New York' : 'Lahore',
+            places: cityWorld.network.pois.map(p => {
+              const [x, z] = p.real || [p.x, p.z];
+              return { name: p.name, road: p.edge && p.edge.name && p.edge.name !== 'Unnamed Road' ? p.edge.name : '', x, z };
+            }),
+            getPlayer: () => ({ x: state.x, z: state.z }),
+            onGuide: name => guideToPlace(name),
+            onChange: found => { if (realWorld && realWorld.setFound) realWorld.setFound(found); }
+          }) : null;
         }
         cityMissions = MellowCity.createMissions(cityWorld, {
           THREE,
@@ -3181,6 +3198,8 @@
       if (cityWorld) cityWorld.setVisible(active);
       if (cityNav) cityNav.setEnabled(active);
       if (realWorld) realWorld.setEnabled(active);
+      const placesChip = document.getElementById('btn-logbook');
+      if (placesChip) placesChip.hidden = !(active && logbook && logbook.total);
       if (cityTraffic && !active) cityTraffic.hideClones();
       if (cityMissions) {
         if (!active) {
@@ -4546,7 +4565,8 @@
         const nextLm = document.getElementById('minimap-next-landmark');
         const nextDist = document.getElementById('minimap-next-dist');
         if (cityNav.destination) {
-          setTextIfChanged(nextLm, cityNav.destination.name);
+          const destName = cityNav.destination.name;
+          setTextIfChanged(nextLm, logbook && logbook.total && !logbook.isFound(destName) ? 'Hidden place' : destName);
           setTextIfChanged(nextDist, Math.round(cityNav.remaining() / 10) * 10 + 'm');
         } else {
           setTextIfChanged(nextLm, 'Press J to navigate');
@@ -5806,6 +5826,24 @@
 
     // Settings Modal, Garage Paint, Radio & Photo Mode Listeners
     const settingsModal = document.getElementById('settings-modal');
+    // Logbook: open the settings sheet on its Logbook tab; "Guide me" sets the GPS to a place
+    function openLogbook() {
+      if (!logbook) return;
+      toggleSettingsModal(true);
+      const tab = document.querySelector('#settings-modal [data-tab="logbook"]');
+      if (tab) tab.click();
+    }
+    function guideToPlace(name) {
+      if (!cityNav || !cityWorld) return;
+      const poi = cityWorld.network.pois.find(p => p.name === name);
+      if (!poi) return;
+      cityNav.setDestination(poi, null, cityPlayer());
+      toggleSettingsModal(false);
+      showEventToast(logbook && logbook.isFound(name) ? `GPS set to ${name}` : 'GPS set to a hidden place. Follow the route and watch for its sign.', 'bg-amber-400');
+    }
+    document.getElementById('btn-logbook')?.addEventListener('click', openLogbook);
+    document.querySelector('#settings-modal [data-tab="logbook"]')?.addEventListener('click', () => { if (logbook) logbook.render(); });
+
     function toggleSettingsModal(forceState) {
       const next = typeof forceState === 'boolean' ? forceState : settingsModal.classList.contains('hidden');
       const wasOpen = !settingsModal.classList.contains('hidden');
@@ -6004,6 +6042,11 @@
       if (k === 'a' || e.key === 'ArrowLeft') keys.left = true;
       if (k === 'd' || e.key === 'ArrowRight') keys.right = true;
       if (k === 'n') keys.nitro = true;
+      if (k === 'l' && !e.repeat && !document.body.classList.contains('menu-active')) {
+        const sm = document.getElementById('settings-modal');
+        const onLogbook = sm && !sm.classList.contains('hidden') && document.querySelector('#settings-modal [data-tab="logbook"].active');
+        if (onLogbook) toggleSettingsModal(false); else openLogbook();
+      }
       if (k === 'g') {
         audio.honk(currentVehicleKey);
         state.hornYieldTimer = 2.5;

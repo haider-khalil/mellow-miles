@@ -418,7 +418,8 @@
         if (i > start) along += Math.hypot(p.x - P[i - 1].x, p.z - P[i - 1].z);
         const w = 0.75;
         ribbonPos.set([p.x + hz * w, p.y, p.z - hx * w, p.x - hz * w, p.y, p.z + hx * w], n * 6);
-        ribbonUv.set([0, -along / 2.2, 1, -along / 2.2], n * 4);
+        // v grows along the route, so the chevrons (apex at the top of the canvas) point ahead
+        ribbonUv.set([0, along / 2.2, 1, along / 2.2], n * 4);
         n++;
       }
       ribbonGeo.setDrawRange(0, Math.max(0, (n - 1) * 6));
@@ -552,6 +553,7 @@
         updateRibbon();
       }
       beaconRing.rotation.z += dt * 1.6;
+      chevronTex.offset.y = (chevronTex.offset.y - dt * 0.9) % 1;   // chevrons glide forward along the route
       const dDest = Math.hypot(player.x - destination.x, player.z - destination.z);
       if (dDest < 14 && Math.abs(player.y - destination.y) < 3) {
         const cb = onArrive;

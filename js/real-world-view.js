@@ -222,11 +222,14 @@
     banner.innerHTML = `
       <div class="place-title-kicker"><i></i><span id="location-banner-kicker">Now on</span></div>
       <div id="location-banner-road" class="place-title-name"></div>
-      <div id="location-banner-near" class="place-title-sub"></div>`;
+      <div id="location-banner-near" class="place-title-sub"></div>
+      <div class="place-title-stamp" aria-hidden="true"><span>Found</span><b id="location-banner-stamp"></b></div>`;
     document.body.appendChild(banner);
     const bannerKicker = banner.querySelector('#location-banner-kicker');
     const bannerRoad = banner.querySelector('#location-banner-road');
     const bannerNear = banner.querySelector('#location-banner-near');
+    const bannerStamp = banner.querySelector('#location-banner-stamp');
+    let foundNames = new Set();
     const gpsLink = document.getElementById('minimap-gps');
 
     let enabled = false;
@@ -248,8 +251,10 @@
     }
     const fmt = (v, pos, neg) => `${Math.abs(v).toFixed(4)}° ${v >= 0 ? pos : neg}`;
 
-    function showTitle(kicker, name, sub, seconds) {
+    function showTitle(kicker, name, sub, seconds, isNew = false) {
       bannerKicker.textContent = kicker;
+      banner.classList.toggle('is-new', isNew);
+      if (isNew) bannerStamp.textContent = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
       bannerRoad.textContent = name;
       bannerNear.textContent = sub;
       banner.classList.remove('is-on');
@@ -259,7 +264,7 @@
     }
     function showBanner(road, x, z) {
       const near = nearestPlace(x, z, 350);
-      showTitle('Now on', road, near ? 'near ' + near.name : map.name, 4.2);
+      showTitle('Now on', '\u2068' + road + '\u2069', near ? 'near \u2068' + near.name + '\u2069' : map.name, 4.2);
     }
 
     function setEnabled(v) {
@@ -276,7 +281,7 @@
       // diamonds only from afar: the sign itself takes over as you come close
       boardList.forEach(b => {
         const d = Math.hypot(b.x - player.x, b.z - player.z);
-        const o = d < 110 ? 0 : d < 170 ? (d - 110) / 60 : d < 420 ? 1 : d < 500 ? (500 - d) / 80 : 0;
+        const o = foundNames.has(b.poi.name) ? 0 : d < 110 ? 0 : d < 170 ? (d - 110) / 60 : d < 420 ? 1 : d < 500 ? (500 - d) / 80 : 0;
         b.pin.visible = o > 0.01;
         if (b.pin.visible) b.pin.scale.set(0.014 + 0.008 * o, 0.014 + 0.008 * o, 1);
       });
@@ -293,7 +298,10 @@
         if (Math.hypot(b.sx - player.x, b.sz - player.z) < 34) {
           b.seenAt = clock;
           const [lat, lon] = latLon(b.x, b.z);
-          showTitle('Now passing', b.poi.name, `${b.road ? b.road + '\u2002·\u2002' : ''}${fmt(lat, 'N', 'S')}\u2003${fmt(lon, 'E', 'W')}`, 5.5);
+          const res = opts.onPass ? opts.onPass(b.poi, b.road) : null;
+          const fresh = Boolean(res && res.isNew);
+          const kicker = fresh ? (res.count === res.total ? 'Logbook complete' : `New place\u2002·\u2002${res.count} of ${res.total}`) : 'Now passing';
+          showTitle(kicker, b.poi.name, `${b.road ? '\u2068' + b.road + '\u2069\u2002·\u2002' : ''}${fmt(lat, 'N', 'S')}\u2003${fmt(lon, 'E', 'W')}`, fresh ? 6.5 : 5.5, fresh);
           lastRoad = lastRoad || b.road;
           return;
         }
@@ -459,20 +467,40 @@
         const x = toX(px), y = toY(pz);
         if (x < -20 || y < -20 || x > W + 20 || y > H + 20) return;
         const dest = view.destination === p;
-        ctx.fillStyle = dest ? '#16a34a' : '#dc2626';
-        ctx.beginPath();
-        ctx.arc(x, y, dest ? 7 : 5, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 2;
-        ctx.stroke();
+        const got = foundNames.has(p.name);
+        if (got) {
+          // stamped: green disc with a tick
+          ctx.fillStyle = dest ? '#16a34a' : '#1F4A3B';
+          ctx.beginPath();
+          ctx.arc(x, y, dest ? 7.5 : 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.moveTo(x - 2.8, y + 0.2); ctx.lineTo(x - 0.6, y + 2.4); ctx.lineTo(x + 3, y - 2.2);
+          ctx.strokeStyle = '#F6EBD2';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+        } else {
+          // still hidden: amber diamond
+          const r = dest ? 8 : 6.5;
+          ctx.beginPath();
+          ctx.moveTo(x, y - r); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r); ctx.lineTo(x - r, y); ctx.closePath();
+          ctx.fillStyle = dest ? '#16a34a' : '#E9A21B';
+          ctx.fill();
+          ctx.strokeStyle = '#fff';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        }
         if (s >= 0.35 || dest) {
           ctx.font = '600 11px Overpass, system-ui, sans-serif';
           ctx.lineWidth = 3;
           ctx.strokeStyle = 'rgba(255,255,255,0.95)';
-          ctx.strokeText(p.name, x + 9, y);
-          ctx.fillStyle = '#7f1d1d';
-          ctx.fillText(p.name, x + 9, y);
+          const label = got || dest ? p.name : 'Unknown place';
+          ctx.strokeText(label, x + 10, y);
+          ctx.fillStyle = got ? '#17392D' : '#7a4a00';
+          ctx.fillText(label, x + 10, y);
         }
       });
       // the car: "you are here" with a pulsing halo, so it is easy to find on a big map
@@ -518,7 +546,7 @@
       ctx.fillText('Map data © OpenStreetMap contributors', W - 8, H - 8);
     }
 
-    return { update, setEnabled, setNight, drawMap, latLon, googleMapsUrl, nearestPlace, boards, pins, mapName: map.name };
+    return { update, setEnabled, setNight, setFound: set => { foundNames = new Set(set); }, drawMap, latLon, googleMapsUrl, nearestPlace, boards, pins, mapName: map.name };
   }
 
   City.createRealWorld = createRealWorld;

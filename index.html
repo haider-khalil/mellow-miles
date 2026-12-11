@@ -331,6 +331,7 @@
         <button type="button" role="tab" aria-selected="false" data-tab="drive" class="mm-tab-btn">Drive &amp; City</button>
         <button type="button" role="tab" aria-selected="false" data-tab="world" class="mm-tab-btn">Weather &amp; Audio</button>
         <button type="button" role="tab" aria-selected="false" data-tab="models" class="mm-tab-btn">3D Models</button>
+        <button type="button" role="tab" aria-selected="false" data-tab="logbook" class="mm-tab-btn">Logbook</button>
       </nav>
 
       <!-- TAB 1: Garage & Paint -->
@@ -561,6 +562,16 @@
       </div>
 
       <!-- TAB 4: 3D Models & Credits -->
+      <!-- TAB: Logbook (places stamped by driving past their signs) -->
+      <div class="mm-tab-panel hidden flex flex-col gap-3" data-tab-panel="logbook">
+        <div class="settings-section-title">Logbook <span>Drive past a place's sign on the footpath to stamp it into your logbook.</span></div>
+        <div class="logbook-progress">
+          <div class="logbook-progress-line"><b id="logbook-count">0</b> of <span id="logbook-total">0</span> places found in <span id="logbook-city">the city</span></div>
+          <div class="logbook-bar"><i id="logbook-bar-fill"></i></div>
+        </div>
+        <div id="logbook-list" class="logbook-list"></div>
+      </div>
+
       <div class="mm-tab-panel hidden flex flex-col gap-3" data-tab-panel="models">
         <div class="p-3.5 rounded-2xl bg-white/5 border border-sky-400/25 flex flex-col gap-2.5">
           <div class="flex items-center justify-between">
@@ -686,6 +697,9 @@
   <!-- Lahore Delivery Run & PKR Balance Pill (Top-Right below header) -->
   <div id="mission-hud" class="fixed top-20 sm:top-16 right-3 sm:right-5 z-20 flex flex-col items-end gap-2 pointer-events-auto">
     <div class="glass-pill rounded-full px-3.5 py-1.5 flex items-center gap-2.5 text-xs">
+      <button id="btn-logbook" type="button" class="places-chip" title="Logbook (L)" hidden>
+        <i aria-hidden="true"></i>Places <b id="hud-places" class="font-mono-num">0/0</b>
+      </button>
       <span class="text-amber-300 font-semibold">PKR <span id="hud-pkr" class="font-mono-num">0</span></span>
       <span class="text-white/20">|</span>
       <button id="btn-mission" class="text-emerald-300 hover:text-white font-medium cursor-pointer flex items-center gap-1.5">
